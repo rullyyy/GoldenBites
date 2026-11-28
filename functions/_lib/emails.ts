@@ -40,8 +40,8 @@ const C = {
   cocoa: '#3b2418',
   cocoaSoft: '#6b4a37',
 };
-/** Fondo del correo: blanco, para que se funda con el marco blanco que pone Gmail */
-const BG = '#ffffff';
+/** Fondo del correo: el crema de la marca */
+const BG = '#f7f5ec';
 const SERIF = "Georgia, 'Times New Roman', serif";
 const SANS = "-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 

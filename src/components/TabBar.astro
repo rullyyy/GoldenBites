@@ -40,8 +40,8 @@
       -webkit-backdrop-filter: blur(12px);
       box-shadow: 0 14px 30px -10px rgba(0, 0, 0, 0.5);
     }
-    :global(body) {
-      padding-bottom: 86px;
+    :global(body:has(.tabbar) .foot) {
+      padding-bottom: calc(40px + 86px + env(safe-area-inset-bottom));
     }
   }
   .tabbar__item {
