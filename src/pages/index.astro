@@ -38,12 +38,15 @@ import Footer from '../components/Footer.astro';
       );
     });
 
-    // la galleta del hero se aleja al bajar
-    gsap.to('.hero__stage', {
-      yPercent: 18,
-      rotate: 8,
-      ease: 'none',
-      scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true },
+    // la galleta del hero se aleja al bajar (solo en pantallas anchas: en celular
+    // va arriba del texto y se encimaría con el logo y el título)
+    gsap.matchMedia().add('(min-width: 901px)', () => {
+      gsap.to('.hero__stage', {
+        yPercent: 18,
+        rotate: 8,
+        ease: 'none',
+        scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true },
+      });
     });
   }
 </script>

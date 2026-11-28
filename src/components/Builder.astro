@@ -10,7 +10,7 @@ const { flow = false } = Astro.props;
 const sizes = [...boxes, { id: 'loose', name: 'Sueltas', slots: 0, cols: 4, note: 'las que quieras, sin caja' }];
 ---
 
-<section class:list={['builder', { 'builder--flow': flow }]} id="caja">
+<section class:list={['builder', { 'builder--flow': flow }]} id="armar">
   <svg class="builder__wave" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true">
     <path d="M0 80V30c120 30 240 45 360 30S600 0 720 10s240 50 360 50 240-35 360-40v50Z" />
   </svg>
@@ -584,7 +584,6 @@ const sizes = [...boxes, { id: 'loose', name: 'Sueltas', slots: 0, cols: 4, note
     .stage {
       position: relative;
       top: 0;
-      order: -1;
     }
   }
   @media (max-width: 520px) {

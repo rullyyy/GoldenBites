@@ -288,7 +288,7 @@ export function initBuilder() {
     history.replaceState(history.state, '', `${location.pathname}${params.size ? `?${params}` : ''}${location.hash}`);
     setTimeout(() => {
       add(sabor, document.querySelector(`[data-flavor="${sabor}"]`));
-      toast(`${cookieById(sabor).name} ya está en tu caja. Elige las demás 🍪`, sabor, false);
+      toast(`${cookieById(sabor).name} ya está en tu caja 🍪`, sabor, true);
     }, reduce() ? 0 : 500);
   }
 }
@@ -296,11 +296,15 @@ export function initBuilder() {
 export type BoxState = { name: string; count: number; slots: number; ready: boolean; total: number };
 
 let toastTimer = 0;
+document.addEventListener('click', (e) => {
+  if ((e.target as Element).closest('[data-see-box]'))
+    document.querySelector('[data-box]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
 function toast(text: string, cookieId?: string, link = true) {
   const t = document.querySelector<HTMLElement>('[data-toast]');
   if (!t) return;
   const img = cookieId ? `<img src="${cookieById(cookieId).img.replace('.webp', '-sm.webp')}" alt="">` : '';
-  t.innerHTML = `${img}<span>${text}</span>${link ? ' <a href="#caja" style="color:var(--blush);font-weight:700">Ver caja</a>' : ''}`;
+  t.innerHTML = `${img}<span>${text}</span>${link ? ' <button type="button" data-see-box style="border:0;background:none;padding:0;color:var(--blush);font-weight:700;cursor:pointer">Ver caja</button>' : ''}`;
   t.classList.add('is-on');
   clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => t.classList.remove('is-on'), 2600);
