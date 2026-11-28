@@ -14,6 +14,7 @@ import {
 } from './store';
 import { business, shipping, shippingCost } from '../data/menu';
 import { getDelivery, resetDeliveryMap, startDeliveryMap } from './delivery-map';
+import { hideTicket, showTicket } from './ticket';
 
 /**
  * Los pedidos van a /api/order (functions/api/order.ts en Cloudflare Pages), que manda
@@ -244,9 +245,24 @@ export function initOrder() {
         }
         id = out.folio;
       }
-      document.querySelector('[data-folio]')!.textContent = id;
-      done.hidden = false;
-      gsap.from('.done__card', { scale: 0.85, opacity: 0, duration: 0.5, ease: 'power3.out' });
+      // copia del pedido para el ticket, antes de vaciar el carrito
+      const sub = cartTotal(cart);
+      const home = data.get('entrega') === 'A domicilio';
+      const ship = home ? shippingCost(getDelivery().zone ?? undefined, sub) : 0;
+      showTicket(done, {
+        folio: id,
+        items: cart.map((it) => ({ ...it, cookies: [...it.cookies] })),
+        subtotal: sub,
+        ship,
+        shipLabel: home ? (ship ? money(ship) : 'Gratis') : 'Pick-up',
+        nombre: String(data.get('nombre') ?? ''),
+        email: String(data.get('email') ?? ''),
+        entrega: String(data.get('entrega') ?? ''),
+        direccion: String(data.get('direccion') ?? ''),
+        fecha: String(data.get('fecha') ?? ''),
+        hora: String(data.get('hora') ?? ''),
+        pago: String(data.get('pago') ?? ''),
+      });
       clearCart();
       form.reset();
       address.hidden = true;
@@ -260,5 +276,29 @@ export function initOrder() {
     }
   });
 
-  document.querySelector('[data-done-close]')?.addEventListener('click', () => (done.hidden = true));
+  // solo en desarrollo: permite ver el ticket sin enviar un pedido
+  if (import.meta.env.DEV) (window as any).__ticket = (t: Parameters<typeof showTicket>[1]) => showTicket(done, t);
+
+  // cerrar el ticket: botón, tecla Esc o clic fuera del ticket
+  document.querySelector('[data-done-close]')?.addEventListener('click', () => hideTicket(done));
+  done.addEventListener('click', (e) => {
+    if (!(e.target as Element).closest('.done__stage')) hideTicket(done);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !done.hidden) hideTicket(done);
+  });
+  // mantener el foco dentro del ticket mientras está abierto
+  done.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const focusables = [...done.querySelectorAll<HTMLElement>('a[href], button, [tabindex="-1"]')].filter((el) => el.offsetParent);
+    const firstEl = focusables[0];
+    const lastEl = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === firstEl) {
+      e.preventDefault();
+      lastEl.focus();
+    } else if (!e.shiftKey && document.activeElement === lastEl) {
+      e.preventDefault();
+      firstEl.focus();
+    }
+  });
 }
