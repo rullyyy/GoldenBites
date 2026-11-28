@@ -40,6 +40,8 @@ const C = {
   cocoa: '#3b2418',
   cocoaSoft: '#6b4a37',
 };
+/** Fondo del correo: blanco, para que se funda con el marco blanco que pone Gmail */
+const BG = '#ffffff';
 const SERIF = "Georgia, 'Times New Roman', serif";
 const SANS = "-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 
@@ -92,16 +94,16 @@ function shell(origin: string, preheader: string, body: string) {
   return `<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light only"><title>Golden Bites</title></head>
-<body bgcolor="${C.cream}" style="margin:0;padding:0;width:100%;background:${C.cream};">
+<body bgcolor="${BG}" style="margin:0;padding:0;width:100%;background:${BG};">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${esc(preheader)}</div>
-<div style="background:${C.cream};margin:0;padding:0;width:100%;">
-<table role="presentation" width="100%" height="100%" bgcolor="${C.cream}" cellpadding="0" cellspacing="0" border="0" style="background:${C.cream};width:100%;min-width:100%;margin:0;">
-<tr><td align="center" bgcolor="${C.cream}" style="padding:28px 10px 36px;background:${C.cream};">
+<div style="background:${BG};margin:0;padding:0;width:100%;">
+<table role="presentation" width="100%" height="100%" bgcolor="${BG}" cellpadding="0" cellspacing="0" border="0" style="background:${BG};width:100%;min-width:100%;margin:0;">
+<tr><td align="center" bgcolor="${BG}" style="padding:28px 10px 36px;background:${BG};">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;">
     <tr><td align="center" style="padding:0 0 18px;">
       <img src="${origin}/email/golden-bites-logo.png" width="200" alt="Golden Bites" style="display:block;width:200px;height:auto;border:0;">
     </td></tr>
-    <tr><td bgcolor="${C.cream}" style="background:${C.cream};border-radius:24px;overflow:hidden;">
+    <tr><td bgcolor="${BG}" style="background:${BG};border-radius:24px;overflow:hidden;">
       ${body}
     </td></tr>
     <tr><td align="center" style="padding:22px 10px 0;font:13px/1.6 ${SANS};color:${C.cocoaSoft};">
