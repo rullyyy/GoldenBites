@@ -1,22 +1,21 @@
 /**
- * POST /api/order — recibe un pedido del sitio, lo valida y manda dos correos
- * desde el Gmail del negocio: uno para Golden Bites y una confirmación al cliente.
+ * POST /api/order — recibe un pedido del sitio, lo valida y manda dos correos:
+ * uno para Golden Bites y una confirmación al cliente.
  *
- * Variables en Cloudflare Pages (Settings → Variables and Secrets):
- *   GMAIL_USER          goldenbites.hmo@gmail.com
- *   GMAIL_APP_PASSWORD  contraseña de aplicación de Google (secreta)
- *   TURNSTILE_SECRET    clave secreta de Turnstile (secreta)
- *   ORDER_TO            (opcional) a dónde llegan los pedidos; por defecto GMAIL_USER
+ * Variables (públicas en wrangler.toml, secretas en Cloudflare → Settings → Variables and Secrets):
+ *   MAIL_FROM           remitente y buzón de pedidos (wrangler.toml)
+ *   BREVO_API_KEY       (secreta) envía por Brevo
+ *   GMAIL_USER + GMAIL_APP_PASSWORD  (alternativa) envía por Gmail; se usa si no hay BREVO_API_KEY
+ *   TURNSTILE_SECRET    (secreta) clave de Turnstile
+ *   ORDER_TO            (opcional) a dónde llegan los pedidos; por defecto MAIL_FROM
  *   DRY_RUN             (opcional) "1" = no envía, regresa el HTML para revisarlo
  */
-import { WorkerMailer } from 'worker-mailer';
 import { boxes, business, cookies } from '../../src/data/menu';
 import { zoneFor } from '../../src/data/delivery';
 import { customerEmail, ownerEmail, type Order } from '../_lib/emails';
+import { mailProvider, sendMails, type MailEnv } from '../_lib/mailer';
 
-interface Env {
-  GMAIL_USER?: string;
-  GMAIL_APP_PASSWORD?: string;
+interface Env extends MailEnv {
   TURNSTILE_SECRET?: string;
   ORDER_TO?: string;
   DRY_RUN?: string;
@@ -125,41 +124,34 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
 
   if (env.DRY_RUN === '1') return json({ ok: true, folio: order.folio, dryRun: true, owner, client });
 
-  if (!env.GMAIL_USER || !env.GMAIL_APP_PASSWORD) return json({ ok: false, error: 'Falta configurar el correo.' }, 500);
+  const fromEmail = env.MAIL_FROM || env.GMAIL_USER;
+  if (!mailProvider(env) || !fromEmail) return json({ ok: false, error: 'Falta configurar el correo.' }, 500);
 
-  const from = { name: business.name, email: env.GMAIL_USER };
+  const from = { name: business.name, email: fromEmail };
+  const failed = { ok: false, error: 'No pudimos enviar tu pedido. Intenta de nuevo o escríbenos por WhatsApp.' };
   try {
-    const mailer = await WorkerMailer.connect({
-      host: 'smtp.gmail.com',
-      port: 465,
-      secure: true,
-      credentials: { username: env.GMAIL_USER, password: env.GMAIL_APP_PASSWORD },
-      authType: 'plain',
-    });
-    await mailer.send({
-      from,
-      to: { email: env.ORDER_TO || env.GMAIL_USER },
-      reply: { name: order.customer.nombre, email: order.customer.email },
-      subject: owner.subject,
-      html: owner.html,
-      text: owner.text,
-    });
-    try {
-      await mailer.send({
-        from,
+    const [toOwner, toClient] = await sendMails(env, from, [
+      {
+        to: { email: env.ORDER_TO || fromEmail },
+        reply: { name: order.customer.nombre, email: order.customer.email },
+        subject: owner.subject,
+        html: owner.html,
+        text: owner.text,
+      },
+      {
         to: { name: order.customer.nombre, email: order.customer.email },
+        reply: { name: business.name, email: env.ORDER_TO || fromEmail },
         subject: client.subject,
         html: client.html,
         text: client.text,
-      });
-    } catch (e) {
-      // el pedido ya llegó al negocio; si falla la confirmación no lo marcamos como error
-      console.error('customer email failed', order.folio, e);
-    }
-    await mailer.close();
+      },
+    ]);
+    // lo que importa es que el pedido te llegue a ti; si solo falla la confirmación, el pedido sigue válido
+    if (!toOwner) return json(failed, 502);
+    if (!toClient) console.error('customer email failed', order.folio);
   } catch (e) {
     console.error('order email failed', order.folio, e);
-    return json({ ok: false, error: 'No pudimos enviar tu pedido. Intenta de nuevo o escríbenos por WhatsApp.' }, 502);
+    return json(failed, 502);
   }
 
   return json({ ok: true, folio: order.folio });

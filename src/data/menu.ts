@@ -61,4 +61,6 @@ export const business = {
   whatsapp: '526624737694',
   phoneDisplay: '662 473 7694',
   email: 'goldenbites.hmo@gmail.com',
+  /** Site Key pública de Cloudflare Turnstile (la Secret Key va en el panel de Cloudflare). */
+  turnstileSiteKey: '',
 };

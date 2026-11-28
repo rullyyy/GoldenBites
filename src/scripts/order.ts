@@ -12,7 +12,7 @@ import {
   removeItem,
   subscribe,
 } from './store';
-import { shipping, shippingCost } from '../data/menu';
+import { business, shipping, shippingCost } from '../data/menu';
 import { getDelivery, resetDeliveryMap, startDeliveryMap } from './delivery-map';
 
 /**
@@ -23,8 +23,9 @@ import { getDelivery, resetDeliveryMap, startDeliveryMap } from './delivery-map'
 const KEY = import.meta.env.PUBLIC_WEB3FORMS_KEY as string | undefined;
 const FALLBACK_EMAIL = (import.meta.env.PUBLIC_ORDER_EMAIL as string | undefined) ?? '';
 
+// En local (npm run dev) se usa la clave de prueba de Cloudflare, que siempre aprueba.
 const TURNSTILE_KEY =
-  (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY as string | undefined) || '1x00000000000000000000AA'; // clave de prueba de Cloudflare
+  (import.meta.env.DEV ? '' : business.turnstileSiteKey) || '1x00000000000000000000AA';
 let widgetId: string | undefined;
 declare const turnstile: any;
 

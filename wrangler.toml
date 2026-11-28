@@ -1,4 +1,10 @@
-name = "golden-bites"
+name = "goldenbites"
 pages_build_output_dir = "dist"
 compatibility_date = "2025-09-01"
 compatibility_flags = ["nodejs_compat"]
+
+# Variables públicas de la función de pedidos.
+# Las secretas (BREVO_API_KEY, TURNSTILE_SECRET) van en el panel de Cloudflare:
+# Pages → goldenbites → Settings → Variables and Secrets → tipo "Secret".
+[vars]
+MAIL_FROM = "goldenbites.hmo@gmail.com"

@@ -95,4 +95,42 @@ check(ok.body.owner.html.includes('&lt;b&gt;hola'), 'customer notes are escaped'
 check(near.body.owner.html.includes('google.com/maps/search/?api=1&query=29.095,-110.997'), 'owner email has Google Maps button');
 writeFileSync('tools/out/owner-envio.html', near.body.owner.html);
 
+// --- envío real simulado por Brevo (se intercepta fetch; no sale nada a internet) ---
+{
+  const sent = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).startsWith('https://api.brevo.com/')) {
+      sent.push({ key: init.headers['api-key'], body: JSON.parse(init.body) });
+      return new Response('{"messageId":"x"}', { status: 201 });
+    }
+    return realFetch(url, init);
+  };
+  const brevoEnv = { TURNSTILE_SECRET: env.TURNSTILE_SECRET, BREVO_API_KEY: 'test-key', MAIL_FROM: 'goldenbites.hmo@gmail.com' };
+  const res = await onRequestPost({
+    request: new Request('https://goldenbites.pages.dev/api/order', { method: 'POST', body: JSON.stringify(good) }),
+    env: brevoEnv,
+  });
+  const out = await res.json();
+  check(res.status === 200 && out.ok, `brevo: pedido aceptado → ${res.status}`);
+  check(sent.length === 2, `brevo: 2 correos enviados → ${sent.length}`);
+  check(sent[0]?.body.to[0].email === 'goldenbites.hmo@gmail.com' && sent[0]?.body.replyTo.email === 'cliente@example.com', 'brevo: pedido a ti, responder va al cliente');
+  check(sent[1]?.body.to[0].email === 'cliente@example.com', 'brevo: confirmación al cliente');
+  check(sent.every((s) => s.key === 'test-key' && s.body.sender.email === 'goldenbites.hmo@gmail.com'), 'brevo: clave y remitente correctos');
+
+  globalThis.fetch = async (url, init) =>
+    String(url).startsWith('https://api.brevo.com/') ? new Response('{"message":"bad"}', { status: 401 }) : realFetch(url, init);
+  const bad = await onRequestPost({
+    request: new Request('https://goldenbites.pages.dev/api/order', { method: 'POST', body: JSON.stringify(good) }),
+    env: brevoEnv,
+  });
+  check(bad.status === 502, `brevo caído → el cliente ve error (${bad.status})`);
+  const none = await onRequestPost({
+    request: new Request('https://goldenbites.pages.dev/api/order', { method: 'POST', body: JSON.stringify(good) }),
+    env: { TURNSTILE_SECRET: env.TURNSTILE_SECRET, MAIL_FROM: 'x@y.com' },
+  });
+  check(none.status === 500, `sin proveedor configurado → ${none.status}`);
+  globalThis.fetch = realFetch;
+}
+
 if (failures) process.exit(1);

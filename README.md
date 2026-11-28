@@ -26,27 +26,35 @@ Abre http://localhost:4321
 3. Framework preset: **Astro** · Build command: `npm run build` · Output: `dist`.
 4. Queda en `https://<nombre>.pages.dev`. Después puedes conectar tu dominio en *Custom domains*.
 
-## Correo de pedidos (Gmail + Turnstile)
+## Correo de pedidos (Brevo o Gmail + Turnstile)
 
-**Gmail**
+La función usa **Brevo** si existe `BREVO_API_KEY`; si no, usa **Gmail** (`GMAIL_USER` + `GMAIL_APP_PASSWORD`).
+Cada pedido manda 2 correos: uno a ti (al responderlo le contestas al cliente) y una confirmación al cliente.
+
+**Brevo** (gratis, ~300 correos al día)
+
+1. Crea una cuenta en https://www.brevo.com.
+2. *Senders, Domains & Dedicated IPs → Senders → Add a sender*: `goldenbites.hmo@gmail.com` y confirma el enlace que llega a ese correo.
+3. *SMTP & API → API Keys → Generate a new API key*. Cópiala.
+
+**Gmail** (alternativa: el correo sale de tu Gmail y con tu foto)
 
 1. En tu cuenta de Google activa la *Verificación en dos pasos*.
 2. Ve a https://myaccount.google.com/apppasswords, crea una contraseña llamada "Golden Bites web" y copia las 16 letras.
+3. En Cloudflare agrega `GMAIL_USER` y `GMAIL_APP_PASSWORD` y **borra** `BREVO_API_KEY`.
 
 **Turnstile (anti-robots)**
 
-1. Cloudflare → *Turnstile* → *Add widget*, con el dominio `<nombre>.pages.dev` (y tu dominio propio si lo tienes).
+1. Cloudflare → *Turnstile* → *Add widget*, con el dominio `goldenbites.pages.dev` (y tu dominio propio si lo tienes).
 2. Te da una *Site Key* (pública) y una *Secret Key* (secreta).
 
-**Variables en Cloudflare Pages** (*Settings → Variables and Secrets*, en *Production*):
+**Dónde va cada cosa**
 
-| Nombre | Tipo | Valor |
-|---|---|---|
-| `GMAIL_USER` | Texto | `goldenbites.hmo@gmail.com` |
-| `GMAIL_APP_PASSWORD` | Secreto | la contraseña de aplicación |
-| `TURNSTILE_SECRET` | Secreto | Secret Key de Turnstile |
-| `PUBLIC_TURNSTILE_SITE_KEY` | Texto | Site Key de Turnstile |
+| Qué | Dónde |
+|---|---|
+| Remitente y buzón de pedidos (`MAIL_FROM`) | `wrangler.toml`, sección `[vars]` |
+| Site Key de Turnstile (pública) | `turnstileSiteKey` en `src/data/menu.ts` |
+| `BREVO_API_KEY` | Cloudflare → Workers & Pages → goldenbites → *Settings → Variables and Secrets*, tipo **Secret** |
+| `TURNSTILE_SECRET` | igual, tipo **Secret** |
 
-Después de guardarlas, vuelve a desplegar (*Deployments → Retry deployment*).
-
-Gmail permite alrededor de 500 correos al día; cada pedido usa 2.
+Después de guardar los secretos, vuelve a desplegar (*Deployments → Retry deployment*).
