@@ -129,7 +129,6 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
           <dl class="review__list" data-review></dl>
 
           <input type="checkbox" name="botcheck" class="sr-only" tabindex="-1" autocomplete="off" />
-          <div class="form__captcha" data-turnstile></div>
           <p class="form__note">
             Preparamos tu pedido en <b>1 a 3 días</b> según el tamaño. Te confirmamos por correo o WhatsApp.
           </p>
@@ -138,6 +137,9 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
         </div>
       </div>
     </div>
+
+    <!-- verificación anti-robots: fuera de los pasos para que funcione aunque estén ocultos -->
+    <div class="form__captcha" data-turnstile></div>
   </form>
 
   <div class="done" data-done hidden role="dialog" aria-modal="true" aria-labelledby="ticket-title">
@@ -634,6 +636,10 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
   .seg input:focus-visible + span {
     outline: 3px solid var(--pink);
     outline-offset: 2px;
+  }
+  .form__captcha {
+    display: flex;
+    justify-content: center;
   }
   .form__captcha:empty {
     display: none;

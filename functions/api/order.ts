@@ -46,7 +46,9 @@ async function verifyTurnstile(token: string, secret: string, ip: string | null)
   body.append('response', token);
   if (ip) body.append('remoteip', ip);
   const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body });
-  const out = (await res.json()) as { success: boolean };
+  const out = (await res.json()) as { success: boolean; 'error-codes'?: string[]; hostname?: string };
+  // queda en los registros de Cloudflare (Workers & Pages → goldenbites → Functions → logs)
+  if (!out.success) console.error('turnstile failed', { codes: out['error-codes'], hostname: out.hostname, tokenLength: token.length });
   return out.success === true;
 }
 

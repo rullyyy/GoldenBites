@@ -29,10 +29,32 @@ const TURNSTILE_KEY =
 let widgetId: string | undefined;
 declare const turnstile: any;
 
+/*
+ * Turnstile genera un "pase" en segundo plano (tarda 1-2 s) y lo renueva solo antes
+ * de que venza (5 min). Guardamos siempre el último y, si al enviar aún no llega, lo esperamos.
+ */
+let currentToken = '';
+let tokenWaiters: Array<(t: string) => void> = [];
+const deliverToken = (t: string) => {
+  currentToken = t;
+  if (t) tokenWaiters.splice(0).forEach((fn) => fn(t));
+};
+
 function loadTurnstile(el: HTMLElement) {
   if (document.querySelector('script[data-cf-turnstile]')) return;
   (window as any).onGbTurnstile = () => {
-    widgetId = turnstile.render(el, { sitekey: TURNSTILE_KEY, appearance: 'interaction-only', language: 'es' });
+    widgetId = turnstile.render(el, {
+      sitekey: TURNSTILE_KEY,
+      appearance: 'interaction-only',
+      language: 'es',
+      'refresh-expired': 'auto',
+      callback: (t: string) => deliverToken(t),
+      'expired-callback': () => deliverToken(''),
+      'error-callback': () => {
+        deliverToken('');
+        return true; // deja que Turnstile reintente solo
+      },
+    });
   };
   const s = document.createElement('script');
   s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onGbTurnstile';
@@ -40,8 +62,27 @@ function loadTurnstile(el: HTMLElement) {
   s.dataset.cfTurnstile = '';
   document.head.append(s);
 }
-const turnstileToken = () => (widgetId !== undefined ? turnstile.getResponse(widgetId) : '') || '';
-const resetTurnstile = () => widgetId !== undefined && turnstile.reset(widgetId);
+
+/** El pase actual, o espera hasta `ms` a que Turnstile lo entregue. */
+function turnstileToken(ms = 12000): Promise<string> {
+  if (currentToken) return Promise.resolve(currentToken);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      tokenWaiters = tokenWaiters.filter((fn) => fn !== done);
+      resolve('');
+    }, ms);
+    const done = (t: string) => {
+      clearTimeout(timer);
+      resolve(t);
+    };
+    tokenWaiters.push(done);
+  });
+}
+/** Un pase solo sirve una vez: después de usarlo se pide uno nuevo. */
+const resetTurnstile = () => {
+  currentToken = '';
+  if (widgetId !== undefined) turnstile.reset(widgetId);
+};
 
 async function legacySend(id: string, data: FormData, resumen: string) {
   if (KEY) {
@@ -119,6 +160,8 @@ export function initOrder() {
     },
     { rootMargin: '400px' },
   ).observe(submit);
+  // y en la página de pedido, desde el inicio: así el pase ya está listo al llegar al paso 3
+  if (captcha.closest('[data-step]') === null) loadTurnstile(captcha);
 
   subscribe((cart) => {
     const html = cart
@@ -230,13 +273,21 @@ export function initOrder() {
       .join('\n');
 
     submit.disabled = true;
-    submit.textContent = 'Enviando…';
+    submit.textContent = 'Verificando…';
     try {
+      loadTurnstile(captcha);
+      const token = await turnstileToken();
+      if (!token) {
+        errEl.textContent = 'No pudimos completar la verificación de seguridad. Revisa tu conexión y vuelve a intentar.';
+        resetTurnstile();
+        return;
+      }
+      submit.textContent = 'Enviando…';
       const res = await fetch('/api/order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          token: turnstileToken(),
+          token,
           items: cart.map((it) => ({ kind: it.kind, boxId: it.kind === 'box' ? it.boxId : undefined, cookies: it.cookies })),
           customer: Object.fromEntries([...data].filter(([k]) => k !== 'botcheck')),
         }),
