@@ -1,7 +1,7 @@
 ---
 import GB from './GB.astro';
 import Logo from './Logo.astro';
-import { business } from '../data/menu';
+import { business, credits } from '../data/menu';
 ---
 
 <footer class="foot">
@@ -22,7 +22,13 @@ import { business } from '../data/menu';
       </li>
       <li><span>{business.city}</span></li>
     </ul>
-    <small class="foot__legal">© {new Date().getFullYear()} Golden Bites. Hecho con mantequilla en Hermosillo.</small>
+    <div class="foot__bottom">
+      <small class="foot__legal">© {new Date().getFullYear()} Golden Bites. Hecho con mantequilla en Hermosillo.</small>
+      <small class="foot__credit">
+        Diseño y desarrollo por
+        <a href={credits.url} target="_blank" rel="noopener author">{credits.name}</a>
+      </small>
+    </div>
   </div>
 </footer>
 
@@ -72,7 +78,28 @@ import { business } from '../data/menu';
     background: var(--pink);
     box-shadow: none;
   }
+  .foot__bottom {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 24px;
+    padding-top: 22px;
+    border-top: 1px solid rgba(255, 253, 247, 0.12);
+  }
   .foot__legal {
     opacity: 0.6;
+  }
+  .foot__credit {
+    color: rgba(255, 253, 247, 0.6);
+  }
+  .foot__credit a {
+    color: var(--gold-soft);
+    font-weight: 700;
+    text-decoration: none;
+    background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
+    transition: background-size 0.35s var(--ease-out);
+  }
+  .foot__credit a:hover {
+    background-size: 100% 1px;
   }
 </style>

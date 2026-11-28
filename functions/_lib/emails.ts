@@ -97,7 +97,7 @@ function shell(origin: string, preheader: string, body: string) {
 <tr><td align="center" style="padding:28px 12px;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;">
     <tr><td align="center" style="padding:0 0 18px;">
-      <img src="${origin}/email/logo.png" width="200" alt="Golden Bites" style="display:block;width:200px;height:auto;border:0;border-radius:14px;">
+      <img src="${origin}/email/logo.png" width="200" alt="Golden Bites" style="display:block;width:200px;height:auto;border:0;">
     </td></tr>
     <tr><td style="background:${C.paper};border-radius:24px;overflow:hidden;box-shadow:0 10px 30px rgba(59,36,24,.08);">
       ${body}

@@ -26,7 +26,15 @@ import Footer from '../components/Footer.astro';
 <script>
   import { gsap } from 'gsap';
   import { ScrollTrigger } from 'gsap/ScrollTrigger';
+  import { credits } from '../data/menu';
   gsap.registerPlugin(ScrollTrigger);
+
+  // firma para quien abra la consola del navegador
+  console.log(
+    `%c🍪 Golden Bites%c\nDiseño y desarrollo por ${credits.name} · ${credits.url}`,
+    'font: 700 16px Georgia, serif; color: #b28735',
+    'font: 12px system-ui, sans-serif; color: #cd7591',
+  );
   // dev only: lets the preview tooling fast-forward animations
   if (import.meta.env.DEV) (window as any).gsap = gsap;
 

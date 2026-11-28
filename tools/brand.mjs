@@ -337,8 +337,39 @@ await sharp(`${A}/GB.png`).resize(64, 64).png().toFile(`${OUT}/favicon.png`);
   mkdirSync(`${OUT}/email`, { recursive: true });
   for (const id of Object.keys(photos))
     await sharp(`${OUT}/cookies/${id}.webp`).resize(160, 160).png({ compressionLevel: 9 }).toFile(`${OUT}/email/${id}.png`);
-  await sharp(`${A}/Golden Bites Logo.png`)
+  // logo sin fondo: se borra el blanco conectado al borde (el blanco dentro de las galletas se queda)
+  const { data: ld, info: linfo } = await sharp(`${A}/Golden Bites Logo.png`)
     .extract({ left: 360, top: 140, width: 1330, height: 570 })
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const lw = linfo.width, lh = linfo.height;
+  const seen = new Uint8Array(lw * lh);
+  const isWhite = (i) => Math.min(ld[i * 4], ld[i * 4 + 1], ld[i * 4 + 2]) > 238;
+  const q = [];
+  for (let x = 0; x < lw; x++) q.push(x, (lh - 1) * lw + x);
+  for (let y = 0; y < lh; y++) q.push(y * lw, y * lw + lw - 1);
+  while (q.length) {
+    const i = q.pop();
+    if (seen[i] || !isWhite(i)) continue;
+    seen[i] = 1;
+    ld[i * 4 + 3] = 0;
+    const x = i % lw, y = (i / lw) | 0;
+    if (x > 0) q.push(i - 1);
+    if (x < lw - 1) q.push(i + 1);
+    if (y > 0) q.push(i - lw);
+    if (y < lh - 1) q.push(i + lw);
+  }
+  // huecos de las letras (o, d, e, B): fuera de la ilustración de galletas, todo el blanco se va
+  const [cx0, cy0, cx1, cy1] = [cookies[0] - 360, cookies[1] - 140, cookies[2] - 360, cookies[3] - 140];
+  for (let y = 0; y < lh; y++)
+    for (let x = 0; x < lw; x++) {
+      const i = y * lw + x;
+      const inCookies = x >= cx0 && x < cx1 && y >= cy0 && y < cy1;
+      if (!inCookies && isWhite(i)) ld[i * 4 + 3] = 0;
+    }
+  await sharp(ld, { raw: { width: lw, height: lh, channels: 4 } })
+    .trim({ threshold: 1 })
     .resize(480)
     .png({ compressionLevel: 9 })
     .toFile(`${OUT}/email/logo.png`);

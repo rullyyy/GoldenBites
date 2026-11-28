@@ -64,3 +64,9 @@ export const business = {
   /** Site Key pública de Cloudflare Turnstile (la Secret Key va en el panel de Cloudflare). */
   turnstileSiteKey: '0x4AAAAAAGW_0sdW2ye5FJ0g',
 };
+
+/** Firma de quien hizo el sitio: aparece en el pie de página, en <meta name="author"> y en /humans.txt. */
+export const credits = {
+  name: 'Raúl Luna',
+  url: 'https://github.com/rullyyy',
+};
