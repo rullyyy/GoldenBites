@@ -57,7 +57,7 @@ export const shippingCost = (zoneId: string | undefined, subtotal: number) => {
 export const business = {
   name: 'Golden Bites',
   city: 'Hermosillo, Sonora',
-  instagram: 'GoldenBites.hmo',
+  instagram: 'goldenbiteshmo',
   whatsapp: '526624737694',
   phoneDisplay: '662 473 7694',
   email: 'goldenbites.hmo@gmail.com',

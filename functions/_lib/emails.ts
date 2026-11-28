@@ -92,25 +92,25 @@ function shell(origin: string, preheader: string, body: string) {
   return `<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light only"><title>Golden Bites</title></head>
-<body style="margin:0;padding:0;background:${C.cream};">
+<body bgcolor="${C.cream}" style="margin:0;padding:0;width:100%;background:${C.cream};">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${esc(preheader)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.cream};">
-<tr><td align="center" style="padding:28px 12px;">
+<div style="background:${C.cream};margin:0;padding:0;width:100%;">
+<table role="presentation" width="100%" height="100%" bgcolor="${C.cream}" cellpadding="0" cellspacing="0" border="0" style="background:${C.cream};width:100%;min-width:100%;margin:0;">
+<tr><td align="center" bgcolor="${C.cream}" style="padding:28px 10px 36px;background:${C.cream};">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;">
     <tr><td align="center" style="padding:0 0 18px;">
       <img src="${origin}/email/golden-bites-logo.png" width="200" alt="Golden Bites" style="display:block;width:200px;height:auto;border:0;">
     </td></tr>
-    <tr><td style="background:${C.paper};border-radius:24px;overflow:hidden;box-shadow:0 10px 30px rgba(59,36,24,.08);">
+    <tr><td bgcolor="${C.cream}" style="background:${C.cream};border-radius:24px;overflow:hidden;">
       ${body}
     </td></tr>
     <tr><td align="center" style="padding:22px 10px 0;font:13px/1.6 ${SANS};color:${C.cocoaSoft};">
       Golden Bites · ${esc(business.city)}<br>
       <a href="https://instagram.com/${business.instagram}" style="color:${C.pinkDeep};text-decoration:none;">@${business.instagram}</a>
-      &nbsp;·&nbsp;
-      <a href="https://wa.me/${business.whatsapp}" style="color:${C.pinkDeep};text-decoration:none;">WhatsApp ${business.phoneDisplay}</a>
     </td></tr>
   </table>
 </td></tr></table>
+</div>
 </body></html>`;
 }
 
@@ -203,7 +203,7 @@ function customerEvent(o: Order): CalEvent {
 const calendarRow = (ev: CalEvent, origin: string) =>
   `<tr><td style="padding:4px 24px 18px;">
     ${button(googleCalendarUrl(ev), '📅 Google Calendar', C.cocoa)}
-    ${button(calendarDownloadUrl(origin, ev), '📱 iPhone / Outlook', C.cream, C.cocoa)}
+    ${button(calendarDownloadUrl(origin, ev), '📱 iPhone / Outlook', C.blush, C.cocoa)}
   </td></tr>`;
 
 /* --------------------------------------------------------------- emails --- */
@@ -286,9 +286,9 @@ export function customerEmail(o: Order, origin: string) {
     </table>
     ${itemsTable(o, origin)}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-      <tr><td style="padding:22px 24px 26px;font:15px/1.55 ${SANS};color:${C.cocoaSoft};">
+      <tr><td align="center" style="padding:22px 24px 28px;font:15px/1.55 ${SANS};color:${C.cocoaSoft};text-align:center;">
         ¿Algún cambio? Responde este correo o escríbenos:<br><br>
-        ${button(`https://wa.me/${business.whatsapp}?text=${encodeURIComponent(`Hola, tengo una duda sobre mi pedido ${o.folio}`)}`, 'Escríbenos por WhatsApp', C.pink)}
+        ${button(`https://wa.me/${business.whatsapp}?text=${encodeURIComponent(`Hola, tengo una duda sobre mi pedido ${o.folio}`)}`, 'Escríbenos por WhatsApp', C.pink).replace('margin:0 8px 8px 0', 'margin:0')}
       </td></tr>
     </table>`;
 
