@@ -1,7 +1,6 @@
 ---
-import '@fontsource/ibm-plex-mono/500.css';
-import '@fontsource/ibm-plex-mono/600.css';
-import { shipping } from '../data/menu';
+import { business, shipping } from '../data/menu';
+import Logo from './Logo.astro';
 import GB from './GB.astro';
 const [inside, outside] = shipping.zones;
 const today = new Date();
@@ -151,57 +150,55 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
 
         <div class="ticket-clip">
           <article class="ticket" data-ticket>
-            <header class="rc-head">
-              <GB size="38px" g="var(--cocoa)" b="var(--pink)" cookies={false} label="" />
-              <p class="rc-brand">GOLDEN BITES</p>
-              <p class="rc-sub">Galletas · Hermosillo, Son.</p>
+            <header class="ticket__head">
+              <Logo width="168px" />
+              <p class="ticket__meta">Hermosillo, Sonora · @{business.instagram}</p>
             </header>
 
-            <h3 id="ticket-title" class="rc-title" tabindex="-1">Pedido confirmado</h3>
-            <dl class="rc-kv">
-              <div><dt>Folio</dt><dd data-t-folio></dd></div>
-              <div><dt>Fecha</dt><dd data-t-created></dd></div>
-            </dl>
+            <div class="ticket__hero">
+              <span class="ticket__kicker">✦ Pedido recibido ✦</span>
+              <h3 id="ticket-title" class="display" tabindex="-1">¡Gracias, <span data-t-name></span>!</h3>
+              <dl class="ticket__ids">
+                <div><dt>Folio</dt><dd data-t-folio></dd></div>
+                <div><dt>Emitido</dt><dd data-t-created></dd></div>
+              </dl>
+            </div>
 
-            <hr class="rc-hr" />
-            <ul class="rc-items" data-t-items role="list"></ul>
-            <hr class="rc-hr" />
+            <div class="ticket__cut" aria-hidden="true"><span>✂</span></div>
 
-            <dl class="rc-kv">
-              <div><dt>Subtotal</dt><dd data-t-sub></dd></div>
+            <ul class="ticket__items" data-t-items role="list"></ul>
+
+            <dl class="ticket__totals">
+              <div><dt>Galletas</dt><dd data-t-sub></dd></div>
               <div><dt>Envío</dt><dd data-t-ship></dd></div>
+              <div class="ticket__grand"><dt>Total</dt><dd class="display" data-t-total></dd></div>
             </dl>
-            <p class="rc-total"><span>Total</span><strong data-t-total></strong></p>
 
-            <hr class="rc-hr" />
-            <dl class="rc-kv rc-kv--info">
+            <dl class="ticket__info">
               <div><dt>Entrega</dt><dd data-t-delivery></dd></div>
               <div><dt>Para</dt><dd data-t-when></dd></div>
               <div><dt>Pago</dt><dd data-t-pay></dd></div>
             </dl>
 
-            <div class="rc-foot">
-              <div class="rc-code">
-                <div class="rc-barcode" data-t-barcode aria-hidden="true"></div>
-                <p data-t-code></p>
-              </div>
-              <div class="stamp" data-t-stamp aria-hidden="true">
-                <svg viewBox="0 0 120 120">
-                  <defs><path id="stamp-ring" d="M60 60m-43 0a43 43 0 1 1 86 0a43 43 0 1 1-86 0"></path></defs>
-                  <circle cx="60" cy="60" r="56" fill="none" stroke="currentColor" stroke-width="3"></circle>
-                  <circle cx="60" cy="60" r="33" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 3"></circle>
-                  <text><textPath href="#stamp-ring" startOffset="0">RECIBIDO ✦ GOLDEN BITES ✦ RECIBIDO ✦</textPath></text>
-                </svg>
-                <span class="stamp__gb"><GB size="100%" g="currentColor" b="currentColor" cookies={false} label="" /></span>
-              </div>
-            </div>
+            <p class="ticket__note hand">Te escribimos muy pronto para confirmar 💛</p>
 
-            <p class="rc-thanks">¡Gracias, <span data-t-name></span>!</p>
+            <div class="ticket__barcode" data-t-barcode aria-hidden="true"></div>
+            <p class="ticket__code" data-t-code></p>
+
+            <div class="stamp" data-t-stamp aria-hidden="true">
+              <svg viewBox="0 0 120 120">
+                <defs><path id="stamp-ring" d="M60 60m-43 0a43 43 0 1 1 86 0a43 43 0 1 1-86 0"></path></defs>
+                <circle cx="60" cy="60" r="56" fill="none" stroke="currentColor" stroke-width="3"></circle>
+                <circle cx="60" cy="60" r="33" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 3"></circle>
+                <text><textPath href="#stamp-ring" startOffset="0">RECIBIDO ✦ GOLDEN BITES ✦ RECIBIDO ✦</textPath></text>
+              </svg>
+              <span class="stamp__gb"><GB size="100%" g="currentColor" b="currentColor" cookies={false} label="" /></span>
+            </div>
           </article>
         </div>
 
         <div class="done__actions" data-t-actions>
-          <p class="done__copy">Copia enviada a <b data-t-email></b><br />Te escribimos pronto para confirmar.</p>
+          <p class="done__copy">Te enviamos una copia a <b data-t-email></b></p>
           <button type="button" class="btn btn--pink done__close" data-done-close>Listo</button>
         </div>
       </div>
@@ -664,53 +661,55 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
     position: fixed;
     inset: 0;
     z-index: 95;
-    background: rgba(36, 22, 14, 0.66);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
+    background: rgba(42, 26, 17, 0.62);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
   }
   .done__scroll {
     height: 100%;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: clamp(16px, 6vh, 64px) 16px 32px;
+    padding: clamp(20px, 5vh, 56px) 16px 40px;
   }
   .done__stage {
-    width: min(340px, 100%);
+    width: min(390px, 100%);
     margin: 0 auto;
     display: flex;
     flex-direction: column;
     align-items: center;
   }
 
-  /* impresora de la que sale el ticket */
+  /* la "impresora" de la que sale el ticket */
   .printer {
     position: relative;
     z-index: 2;
     width: 100%;
-    height: 30px;
-    border-radius: 14px 14px 8px 8px;
-    background: linear-gradient(180deg, #57382a, var(--cocoa) 70%);
-    box-shadow: 0 8px 14px -8px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    height: 34px;
+    border-radius: 18px 18px 10px 10px;
+    background: linear-gradient(180deg, #5a3a28, var(--cocoa) 60%);
+    box-shadow:
+      0 10px 18px -8px rgba(0, 0, 0, 0.6),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12);
   }
   .printer__slot {
     position: absolute;
-    left: 12px;
-    right: 12px;
+    left: 14px;
+    right: 14px;
     bottom: 6px;
-    height: 5px;
-    border-radius: 5px;
+    height: 6px;
+    border-radius: 6px;
     background: #140b06;
     box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.8);
   }
   .printer__led {
     position: absolute;
-    top: 8px;
-    right: 16px;
-    width: 6px;
-    height: 6px;
+    top: 9px;
+    right: 18px;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
     background: #6be38b;
-    box-shadow: 0 0 6px #6be38b;
+    box-shadow: 0 0 8px #6be38b;
   }
   .done.is-printing .printer__led {
     animation: blink 0.35s steps(2) infinite;
@@ -722,192 +721,214 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
   }
 
   .ticket-clip {
-    width: calc(100% - 24px);
-    margin-top: -7px;
+    width: calc(100% - 28px);
+    margin-top: -8px;
     overflow: hidden;
-    padding-bottom: 14px;
-    filter: drop-shadow(0 12px 14px rgba(0, 0, 0, 0.35));
+    padding-bottom: 18px; /* espacio para la sombra */
+    filter: drop-shadow(0 14px 18px rgba(0, 0, 0, 0.35));
   }
-
-  /* papel térmico */
   .ticket {
-    --ink: #2b1d14;
-    --ink-soft: #6f5a4b;
     position: relative;
-    padding: 18px 18px 22px;
-    background: #fbf8f1;
-    color: var(--ink);
-    font: 500 12.5px/1.55 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
-    letter-spacing: 0.01em;
+    padding: 30px 24px 26px;
+    background:
+      repeating-linear-gradient(0deg, rgba(59, 36, 24, 0.018) 0 2px, transparent 2px 4px),
+      var(--paper);
+    color: var(--cocoa);
     font-variant-numeric: tabular-nums;
+    /* orilla inferior dentada, como papel recién cortado */
     -webkit-mask:
-      linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat,
-      conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 16px 8px repeat-x;
+      linear-gradient(#000 0 0) top / 100% calc(100% - 9px) no-repeat,
+      conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 18px 9px repeat-x;
     mask:
-      linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat,
-      conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 16px 8px repeat-x;
+      linear-gradient(#000 0 0) top / 100% calc(100% - 9px) no-repeat,
+      conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 18px 9px repeat-x;
   }
-  .rc-head {
-    display: grid;
-    justify-items: center;
-    gap: 2px;
+  .ticket__head {
     text-align: center;
   }
-  .rc-brand {
+  .ticket__meta {
     margin: 6px 0 0;
-    font-weight: 600;
-    font-size: 13px;
-    letter-spacing: 0.32em;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    color: var(--cocoa-soft);
   }
-  .rc-sub {
-    margin: 0;
-    color: var(--ink-soft);
-    font-size: 11px;
-  }
-  .rc-title {
-    margin: 12px 0 8px;
-    font: inherit;
-    font-weight: 600;
-    font-size: 13px;
-    letter-spacing: 0.18em;
+  .ticket__hero {
+    margin-top: 18px;
     text-align: center;
+  }
+  .ticket__kicker {
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.24em;
     text-transform: uppercase;
+    color: var(--pink-deep);
+  }
+  .ticket__hero h3 {
+    margin: 6px 0 14px;
+    font-size: 2.1rem;
     outline: none;
   }
-  .rc-title::before,
-  .rc-title::after {
-    content: '* ';
-    color: var(--ink-soft);
-  }
-  .rc-title::after {
-    content: ' *';
-  }
-  .rc-hr {
-    margin: 10px 0;
-    border: 0;
-    border-top: 1px dashed rgba(43, 29, 20, 0.35);
-  }
-  .rc-kv {
-    margin: 0;
+  .ticket__ids {
     display: grid;
-    gap: 2px;
-  }
-  .rc-kv div {
-    display: flex;
-    justify-content: space-between;
-    gap: 14px;
-  }
-  .rc-kv dt {
-    color: var(--ink-soft);
-  }
-  .rc-kv dd {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
     margin: 0;
-    text-align: right;
-    font-weight: 600;
   }
-  .rc-kv--info dd {
-    max-width: 66%;
+  .ticket__ids div {
+    padding: 8px 6px;
+    border-radius: 10px;
+    background: var(--blush-soft);
+  }
+  .ticket__ids dt {
+    font-size: 0.64rem;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--pink-deep);
+  }
+  .ticket__ids dd {
+    margin: 2px 0 0;
+    font-weight: 700;
+    font-size: clamp(0.78rem, 3.6vw, 0.9rem);
+    white-space: nowrap;
   }
 
-  .rc-items {
+  .ticket__cut {
+    position: relative;
+    margin: 20px -24px 16px;
+    border-top: 2px dashed rgba(59, 36, 24, 0.22);
+  }
+  .ticket__cut span {
+    position: absolute;
+    left: 14px;
+    top: -11px;
+    padding: 0 4px;
+    background: var(--paper);
+    color: var(--cocoa-soft);
+    font-size: 0.95rem;
+  }
+
+  .ticket__items {
     list-style: none;
     margin: 0;
     padding: 0;
     display: grid;
-    gap: 8px;
+    gap: 14px;
   }
-  .rc-items :global(li) {
-    min-width: 0;
-  }
-  .rc-items :global(.rc-line) {
-    display: flex;
-    gap: 6px;
-    min-width: 0;
-    font-weight: 600;
-  }
-  .rc-items :global(.rc-line span:last-child) {
-    flex: none;
-  }
-  .rc-items :global(.rc-line span:first-child) {
-    text-transform: uppercase;
-  }
-  .rc-items :global(.rc-dots) {
-    flex: 1;
-    min-width: 12px;
-    width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    color: rgba(43, 29, 20, 0.35);
-  }
-  .rc-items :global(.rc-dots)::before {
-    content: '........................................................';
-  }
-  .rc-items :global(.rc-detail) {
-    margin: 1px 0 0;
-    overflow-wrap: anywhere;
-    color: var(--ink-soft);
-    font-size: 11.5px;
-  }
-
-  .rc-total {
+  .ticket__items :global(.ti__head) {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    margin: 8px 0 0;
-    padding: 6px 0;
-    border-top: 2px solid var(--ink);
-    border-bottom: 2px solid var(--ink);
+    gap: 10px;
+    font-weight: 800;
   }
-  .rc-total span {
-    font-weight: 600;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
+  .ticket__items :global(.ti__head small) {
+    font-weight: 500;
+    color: var(--cocoa-soft);
   }
-  .rc-total strong {
-    font-size: 22px;
-    font-weight: 600;
+  .ticket__items :global(.ti__lines) {
+    list-style: none;
+    margin: 6px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 4px;
+    font-size: 0.88rem;
+    color: var(--cocoa-soft);
   }
-
-  .rc-foot {
-    position: relative;
+  .ticket__items :global(.ti__line) {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-top: 12px;
+    gap: 8px;
   }
-  .rc-code {
+  .ticket__items :global(.ti__line img) {
+    width: 22px;
+    height: 22px;
+    flex: none;
+  }
+  .ticket__items :global(.ti__dots) {
     flex: 1;
-    min-width: 0;
+    border-bottom: 2px dotted rgba(59, 36, 24, 0.2);
+    transform: translateY(-3px);
   }
-  .rc-barcode {
-    height: 40px;
-    color: var(--ink);
+
+  .ticket__totals,
+  .ticket__info {
+    margin: 18px 0 0;
+    padding-top: 14px;
+    border-top: 2px dashed rgba(59, 36, 24, 0.22);
+    display: grid;
+    gap: 6px;
   }
-  .rc-barcode :global(svg) {
+  .ticket__totals div,
+  .ticket__info div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .ticket__totals dt,
+  .ticket__info dt {
+    color: var(--cocoa-soft);
+    font-size: 0.9rem;
+  }
+  .ticket__totals dd,
+  .ticket__info dd {
+    margin: 0;
+    font-weight: 700;
+    text-align: right;
+  }
+  .ticket__info dd {
+    max-width: 68%;
+    font-size: 0.9rem;
+  }
+  .ticket__grand {
+    align-items: baseline;
+    margin-top: 4px;
+  }
+  .ticket__grand dt {
+    font-size: 0.72rem !important;
+    font-weight: 800;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--pink-deep) !important;
+  }
+  .ticket__grand dd {
+    font-size: 2.3rem;
+    color: var(--gold);
+    line-height: 1;
+  }
+
+  .ticket__note {
+    margin: 18px 0 14px;
+    text-align: center;
+    font-size: 1.45rem;
+    color: var(--pink-deep);
+  }
+  .ticket__barcode {
+    height: 46px;
+    margin: 0 118px 0 2px;
+  }
+  .ticket__barcode :global(svg) {
     display: block;
     width: 100%;
     height: 100%;
   }
-  .rc-code p {
-    margin: 4px 0 0;
-    font-size: 10.5px;
-    letter-spacing: 0.3em;
+  .ticket__code {
+    margin: 6px 118px 0 2px;
     text-align: center;
-    color: var(--ink-soft);
-  }
-  .rc-thanks {
-    margin: 10px 0 0;
-    text-align: center;
-    font-weight: 600;
+    font-weight: 700;
+    font-size: 0.72rem;
+    letter-spacing: 0.18em;
+    white-space: nowrap;
+    color: var(--cocoa-soft);
   }
 
   /* sello "RECIBIDO" */
   .stamp {
-    position: relative;
-    flex: none;
-    width: 78px;
-    height: 78px;
+    position: absolute;
+    bottom: 22px;
+    right: 14px;
+    width: 104px;
+    height: 104px;
     color: var(--pink-deep);
     opacity: 0.85;
     mix-blend-mode: multiply;
@@ -920,7 +941,7 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
     overflow: visible;
   }
   .stamp text {
-    font: 700 10.5px var(--font-body);
+    font: 800 10.5px var(--font-body);
     letter-spacing: 0.12em;
     fill: currentColor;
   }
@@ -930,24 +951,49 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
   }
 
   .done__actions {
-    width: calc(100% - 24px);
-    margin-top: 6px;
+    width: calc(100% - 28px);
+    margin-top: 10px;
     display: grid;
-    gap: 14px;
+    gap: 12px;
+    justify-items: center;
     text-align: center;
     color: var(--cream);
   }
+  .done__cal {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    width: 100%;
+  }
+  .done__cal .btn {
+    padding-inline: 0.8em;
+    font-size: 0.92rem;
+  }
+  .done__ghost {
+    --fg: var(--cream);
+    box-shadow: inset 0 0 0 2px rgba(255, 253, 247, 0.5);
+  }
+  .done__ghost:hover,
+  .done__ghost:active {
+    background: rgba(255, 253, 247, 0.12);
+    box-shadow: inset 0 0 0 2px var(--cream);
+  }
+  .done__wa {
+    color: var(--blush);
+    font-weight: 700;
+    text-underline-offset: 4px;
+  }
   .done__copy {
     margin: 0;
-    font-size: 0.88rem;
-    line-height: 1.5;
-    opacity: 0.85;
-  }
-  .done__copy b {
-    overflow-wrap: anywhere;
+    font-size: 0.85rem;
+    opacity: 0.8;
   }
   .done__close {
     width: 100%;
+  }
+
+  .done__copy b {
+    overflow-wrap: anywhere;
   }
 
   @media (max-width: 900px) {
