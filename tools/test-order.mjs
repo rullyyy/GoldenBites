@@ -7,12 +7,13 @@ import { pathToFileURL } from 'node:url';
 
 mkdirSync('tools/out', { recursive: true });
 await build({
-  entryPoints: ['functions/api/order.ts'],
+  entryPoints: { order: 'functions/api/order.ts', calendar: 'functions/api/calendar.ts' },
   bundle: true,
   format: 'esm',
   platform: 'neutral',
   mainFields: ['module', 'main'],
-  outfile: 'tools/out/order.mjs',
+  outdir: 'tools/out',
+  outExtension: { '.js': '.mjs' },
   logLevel: 'error',
   plugins: [
     {
@@ -27,6 +28,7 @@ await build({
   ],
 });
 const { onRequestPost } = await import(pathToFileURL('tools/out/order.mjs').href + `?t=${Date.now()}`);
+const { onRequestGet: calendarGet } = await import(pathToFileURL('tools/out/calendar.mjs').href + `?t=${Date.now()}`);
 const env = { TURNSTILE_SECRET: '1x0000000000000000000000000000000AA', DRY_RUN: '1' };
 const call = async (body) => {
   const request = new Request('https://goldenbites.pages.dev/api/order', { method: 'POST', body: JSON.stringify(body) });
@@ -119,11 +121,18 @@ writeFileSync('tools/out/owner-envio.html', near.body.owner.html);
   check(sent.every((s) => s.key === 'test-key' && s.body.sender.email === 'goldenbites.hmo@gmail.com'), 'brevo: clave y remitente correctos');
 
   // calendario: 5 dic 2026 a las 16:30 en Hermosillo (UTC-7) = 23:30 UTC
-  const icsOf = (s) => Buffer.from(s.body.attachment?.[0]?.content ?? '', 'base64').toString('utf8');
-  const ownerIcs = icsOf(sent[0] ?? { body: {} });
-  const clientIcs = icsOf(sent[1] ?? { body: {} });
+  // el correo trae un enlace a /api/calendar; se sigue y se lee el .ics que regresa
+  const icsOf = async (s) => {
+    const m = (s.body.htmlContent ?? '').match(/href="(https:\/\/goldenbites\.pages\.dev\/api\/calendar\?[^"]+)"/);
+    if (!m) return '';
+    const res = await calendarGet({ request: new Request(m[1].replace(/&amp;/g, '&')) });
+    return res.headers.get('Content-Type')?.startsWith('text/calendar') ? res.text() : '';
+  };
+  const ownerIcs = await icsOf(sent[0] ?? { body: {} });
+  const clientIcs = await icsOf(sent[1] ?? { body: {} });
   writeFileSync('tools/out/pedido-negocio.ics', ownerIcs);
-  check(sent.every((s) => s.body.attachment?.[0]?.name === 'pedido.ics'), 'calendario: pedido.ics adjunto en los 2 correos');
+  check(sent.every((s) => !s.body.attachment), 'calendario: sin adjunto (Gmail no arma la tarjeta duplicada)');
+  check(ownerIcs.length > 0 && clientIcs.length > 0, 'calendario: botón iPhone/Outlook descarga el .ics en los 2 correos');
   check(ownerIcs.includes('DTSTART:20261205T233000Z') && ownerIcs.includes('DTEND:20261206T003000Z'), 'calendario: 16:30 Hermosillo → 23:30 UTC, 1 hora');
   check(/SUMMARY:🍪 Entregar GB-\d{6}-\w{4} · Cliente Prueba/.test(ownerIcs), 'calendario: título del evento para ti');
   check(clientIcs.includes('SUMMARY:🍪 Tu pedido Golden Bites'), 'calendario: título del evento para el cliente');
@@ -134,6 +143,9 @@ writeFileSync('tools/out/owner-envio.html', near.body.owner.html);
   );
   check(/dates=20261205T233000Z%2F20261206T003000Z/.test(sent[0]?.body.htmlContent ?? ''), 'calendario: botón de Google Calendar con la fecha correcta');
 
+  const badCal = await calendarGet({ request: new Request('https://goldenbites.pages.dev/api/calendar?d=nope') });
+  check(badCal.status === 400, `calendario: enlace inválido → ${badCal.status}`);
+
   sent.length = 0;
   await onRequestPost({
     request: new Request('https://goldenbites.pages.dev/api/order', {
@@ -142,7 +154,7 @@ writeFileSync('tools/out/owner-envio.html', near.body.owner.html);
     }),
     env: brevoEnv,
   });
-  const allDay = icsOf(sent[0] ?? { body: {} });
+  const allDay = await icsOf(sent[0] ?? { body: {} });
   check(allDay.includes('DTSTART;VALUE=DATE:20261205') && allDay.includes('DTEND;VALUE=DATE:20261206'), 'calendario: sin hora → evento de todo el día');
 
   globalThis.fetch = async (url, init) =>

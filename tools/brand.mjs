@@ -372,5 +372,5 @@ await sharp(`${A}/GB.png`).resize(64, 64).png().toFile(`${OUT}/favicon.png`);
     .trim({ threshold: 1 })
     .resize(480)
     .png({ compressionLevel: 9 })
-    .toFile(`${OUT}/email/logo.png`);
+    .toFile(`${OUT}/email/golden-bites-logo.png`);
 }

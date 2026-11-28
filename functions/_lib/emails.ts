@@ -3,7 +3,7 @@
  * Escritas con tablas y estilos en línea porque así las entienden Gmail, Outlook y Apple Mail.
  */
 import { boxes, business, cookies, shipping, shippingCost } from '../../src/data/menu';
-import { googleCalendarUrl, toIcs, type CalEvent } from './calendar';
+import { calendarDownloadUrl, googleCalendarUrl, type CalEvent } from './calendar';
 
 export type Order = {
   folio: string;
@@ -98,7 +98,7 @@ function shell(origin: string, preheader: string, body: string) {
 <tr><td align="center" style="padding:28px 12px;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;">
     <tr><td align="center" style="padding:0 0 18px;">
-      <img src="${origin}/email/logo.png" width="200" alt="Golden Bites" style="display:block;width:200px;height:auto;border:0;">
+      <img src="${origin}/email/golden-bites-logo.png" width="200" alt="Golden Bites" style="display:block;width:200px;height:auto;border:0;">
     </td></tr>
     <tr><td style="background:${C.paper};border-radius:24px;overflow:hidden;box-shadow:0 10px 30px rgba(59,36,24,.08);">
       ${body}
@@ -200,10 +200,10 @@ function customerEvent(o: Order): CalEvent {
   };
 }
 
-const calendarRow = (ev: CalEvent) =>
-  `<tr><td style="padding:4px 24px 18px;font:13px/1.5 ${SANS};color:${C.cocoaSoft};">
-    ${button(googleCalendarUrl(ev), '📅 Agregar a Google Calendar', C.cocoa)}<br>
-    En iPhone o Outlook abre el archivo <b>pedido.ics</b> adjunto para agregarlo a tu calendario.
+const calendarRow = (ev: CalEvent, origin: string) =>
+  `<tr><td style="padding:4px 24px 18px;">
+    ${button(googleCalendarUrl(ev), '📅 Google Calendar', C.cocoa)}
+    ${button(calendarDownloadUrl(origin, ev), '📱 iPhone / Outlook', C.cream, C.cocoa)}
   </td></tr>`;
 
 /* --------------------------------------------------------------- emails --- */
@@ -226,7 +226,7 @@ export function ownerEmail(o: Order, origin: string) {
         ${button(`mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent(`Tu pedido ${o.folio} · Golden Bites`)}`, 'Responder por correo', C.blush, C.cocoa)}
         ${mapsUrl(o) ? button(mapsUrl(o)!, '📍 Abrir en Google Maps', C.gold) : ''}
       </td></tr>
-      ${calendarRow(event)}
+      ${calendarRow(event, origin)}
       <tr><td style="padding:8px 24px 18px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
           ${row('Entrega', `<b>${c.entrega}</b>${c.entrega === 'A domicilio' ? ` · ${esc(zoneName(o))}<br>${esc(c.direccion)}` : ''}`)}
@@ -258,7 +258,6 @@ export function ownerEmail(o: Order, origin: string) {
     subject: `🍪 Pedido ${o.folio} · ${c.nombre} · ${money(total(o))}`,
     html: shell(origin, `${c.nombre} pidió ${count(o)} galletas para ${when(o)}`, body),
     text,
-    ics: toIcs(event),
   };
 }
 
@@ -283,7 +282,7 @@ export function customerEmail(o: Order, origin: string) {
           ${row('Pago', c.pago)}
         </table>
       </td></tr>
-      ${calendarRow(event)}
+      ${calendarRow(event, origin)}
     </table>
     ${itemsTable(o, origin)}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
@@ -307,6 +306,5 @@ export function customerEmail(o: Order, origin: string) {
     subject: `Recibimos tu pedido ${o.folio} 🍪 Golden Bites`,
     html: shell(origin, `Tu pedido ${o.folio} está en camino al horno`, body),
     text,
-    ics: toIcs(event),
   };
 }

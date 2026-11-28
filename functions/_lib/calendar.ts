@@ -97,6 +97,35 @@ export function googleCalendarUrl(ev: CalEvent) {
   return `https://calendar.google.com/calendar/render?${p}`;
 }
 
+/**
+ * Enlace que descarga el evento como .ics desde el sitio (iPhone, Outlook).
+ * Se usa en lugar de adjuntar el archivo, para que Gmail no arme su propia tarjeta duplicada.
+ */
+export function calendarDownloadUrl(origin: string, ev: CalEvent) {
+  const p = new URLSearchParams({ id: ev.uid, t: ev.title, d: ev.date, h: ev.time, l: ev.location, x: ev.description });
+  if (ev.url) p.set('u', ev.url);
+  return `${origin}/api/calendar?${p}`;
+}
+
+/** Lee y valida un evento desde los parámetros del enlace de descarga. */
+export function eventFromQuery(q: URLSearchParams): CalEvent | null {
+  const get = (k: string, max: number) => (q.get(k) ?? '').slice(0, max);
+  const date = get('d', 10);
+  const time = get('h', 5);
+  const url = get('u', 300);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  if (time && !/^\d{2}:\d{2}$/.test(time)) return null;
+  return {
+    uid: get('id', 120).replace(/[^\w@.-]/g, '') || 'pedido@goldenbites.pages.dev',
+    title: get('t', 140) || 'Pedido Golden Bites',
+    date,
+    time,
+    location: get('l', 300),
+    description: get('x', 1500),
+    url: url.startsWith('https://www.google.com/maps/') ? url : undefined,
+  };
+}
+
 /** Base64 de un texto UTF-8 (para adjuntar el .ics). */
 export function base64Utf8(s: string) {
   const bytes = new TextEncoder().encode(s);
