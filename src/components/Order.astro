@@ -1,5 +1,5 @@
 ---
-import { business, shipping } from '../data/menu';
+import { shipping } from '../data/menu';
 import Logo from './Logo.astro';
 import GB from './GB.astro';
 const [inside, outside] = shipping.zones;
@@ -153,8 +153,7 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
         <div class="ticket-clip">
           <article class="ticket" data-ticket>
             <header class="ticket__head">
-              <Logo width="168px" />
-              <p class="ticket__meta">Hermosillo, Sonora · @{business.instagram}</p>
+              <Logo width="130px" />
             </header>
 
             <div class="ticket__hero">
@@ -171,8 +170,8 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
             <ul class="ticket__items" data-t-items role="list"></ul>
 
             <dl class="ticket__totals">
-              <div><dt>Galletas</dt><dd data-t-sub></dd></div>
-              <div><dt>Envío</dt><dd data-t-ship></dd></div>
+              <div data-t-breakdown><dt>Galletas</dt><dd data-t-sub></dd></div>
+              <div data-t-breakdown><dt>Envío</dt><dd data-t-ship></dd></div>
               <div class="ticket__grand"><dt>Total</dt><dd class="display" data-t-total></dd></div>
             </dl>
 
@@ -182,7 +181,6 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
               <div><dt>Pago</dt><dd data-t-pay></dd></div>
             </dl>
 
-            <p class="ticket__note hand">Te escribimos muy pronto para confirmar 💛</p>
 
             <div class="ticket__barcode" data-t-barcode aria-hidden="true"></div>
             <p class="ticket__code" data-t-code></p>
@@ -675,7 +673,7 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
     height: 100%;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: clamp(20px, 5vh, 56px) 16px 40px;
+    padding: clamp(10px, 3vh, 32px) 16px 16px;
   }
   .done__stage {
     width: min(390px, 100%);
@@ -730,12 +728,12 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
     width: calc(100% - 28px);
     margin-top: -8px;
     overflow: hidden;
-    padding-bottom: 18px; /* espacio para la sombra */
+    padding-bottom: 12px; /* espacio para la sombra */
     filter: drop-shadow(0 14px 18px rgba(0, 0, 0, 0.35));
   }
   .ticket {
     position: relative;
-    padding: 30px 24px 26px;
+    padding: 20px 22px 20px;
     background:
       repeating-linear-gradient(0deg, rgba(59, 36, 24, 0.018) 0 2px, transparent 2px 4px),
       var(--paper);
@@ -753,13 +751,13 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
     text-align: center;
   }
   .ticket__meta {
-    margin: 6px 0 0;
+    margin: 2px 0 0;
     font-size: 0.72rem;
     letter-spacing: 0.08em;
     color: var(--cocoa-soft);
   }
   .ticket__hero {
-    margin-top: 18px;
+    margin-top: 10px;
     text-align: center;
   }
   .ticket__kicker {
@@ -770,8 +768,8 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
     color: var(--pink-deep);
   }
   .ticket__hero h3 {
-    margin: 6px 0 14px;
-    font-size: 2.1rem;
+    margin: 2px 0 10px;
+    font-size: 1.75rem;
     outline: none;
   }
   .ticket__ids {
@@ -781,7 +779,7 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
     margin: 0;
   }
   .ticket__ids div {
-    padding: 8px 6px;
+    padding: 6px;
     border-radius: 10px;
     background: var(--blush-soft);
   }
@@ -801,7 +799,7 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
 
   .ticket__cut {
     position: relative;
-    margin: 20px -24px 16px;
+    margin: 12px -22px 10px;
     border-top: 2px dashed rgba(59, 36, 24, 0.22);
   }
   .ticket__cut span {
@@ -819,7 +817,7 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
     margin: 0;
     padding: 0;
     display: grid;
-    gap: 14px;
+    gap: 10px;
   }
   .ticket__items :global(.ti__head) {
     display: flex;
@@ -834,11 +832,11 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
   }
   .ticket__items :global(.ti__lines) {
     list-style: none;
-    margin: 6px 0 0;
+    margin: 4px 0 0;
     padding: 0;
     display: grid;
-    gap: 4px;
-    font-size: 0.88rem;
+    gap: 2px;
+    font-size: 0.84rem;
     color: var(--cocoa-soft);
   }
   .ticket__items :global(.ti__line) {
@@ -847,8 +845,8 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
     gap: 8px;
   }
   .ticket__items :global(.ti__line img) {
-    width: 22px;
-    height: 22px;
+    width: 18px;
+    height: 18px;
     flex: none;
   }
   .ticket__items :global(.ti__dots) {
@@ -859,11 +857,11 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
 
   .ticket__totals,
   .ticket__info {
-    margin: 18px 0 0;
-    padding-top: 14px;
+    margin: 12px 0 0;
+    padding-top: 10px;
     border-top: 2px dashed rgba(59, 36, 24, 0.22);
     display: grid;
-    gap: 6px;
+    gap: 3px;
   }
   .ticket__totals div,
   .ticket__info div {
@@ -898,20 +896,21 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
     color: var(--pink-deep) !important;
   }
   .ticket__grand dd {
-    font-size: 2.3rem;
+    font-size: 2rem;
     color: var(--gold);
     line-height: 1;
   }
 
   .ticket__note {
-    margin: 18px 0 14px;
+    margin: 10px 0 8px;
     text-align: center;
-    font-size: 1.45rem;
+    font-size: 1.25rem;
     color: var(--pink-deep);
   }
   .ticket__barcode {
-    height: 46px;
-    margin: 0 118px 0 2px;
+    margin-top: 22px !important;
+    height: 38px;
+    margin: 0 92px 0 2px;
   }
   .ticket__barcode :global(svg) {
     display: block;
@@ -919,7 +918,7 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
     height: 100%;
   }
   .ticket__code {
-    margin: 6px 118px 0 2px;
+    margin: 4px 92px 0 2px;
     text-align: center;
     font-weight: 700;
     font-size: 0.72rem;
@@ -931,10 +930,10 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
   /* sello "RECIBIDO" */
   .stamp {
     position: absolute;
-    bottom: 22px;
+    bottom: 16px;
     right: 14px;
-    width: 104px;
-    height: 104px;
+    width: 78px;
+    height: 78px;
     color: var(--pink-deep);
     opacity: 0.85;
     mix-blend-mode: multiply;
@@ -958,9 +957,9 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
 
   .done__actions {
     width: calc(100% - 28px);
-    margin-top: 10px;
+    margin-top: 4px;
     display: grid;
-    gap: 12px;
+    gap: 8px;
     justify-items: center;
     text-align: center;
     color: var(--cream);

@@ -93,7 +93,9 @@ export function showTicket(root: HTMLElement, t: TicketData) {
   $(root, '[data-t-sub]').textContent = money(t.subtotal);
   $(root, '[data-t-ship]').textContent = t.ship ? money(t.ship) : t.shipLabel;
   $(root, '[data-t-total]').textContent = money(t.subtotal + t.ship);
-  $(root, '[data-t-delivery]').textContent = home ? `A domicilio · ${t.direccion}` : 'Pasas por él (te mandamos la ubicación)';
+  $(root, '[data-t-delivery]').textContent = home ? `A domicilio · ${t.direccion}` : 'Pick-up';
+  // en pick-up el desglose repite el total: solo se muestra cuando hay envío
+  root.querySelectorAll<HTMLElement>('[data-t-breakdown]').forEach((el) => (el.hidden = !home));
   $(root, '[data-t-when]').textContent = whenText(t.fecha, t.hora);
   $(root, '[data-t-pay]').textContent = t.pago;
   $(root, '[data-t-barcode]').innerHTML = barcode(t.folio);
@@ -105,6 +107,11 @@ export function showTicket(root: HTMLElement, t: TicketData) {
   root.hidden = false;
   document.documentElement.style.overflow = 'hidden';
   $(root, '[data-done-scroll]').scrollTop = 0;
+  fitTicket(root);
+  if (!fitBound) {
+    fitBound = true;
+    addEventListener('resize', () => !root.hidden && fitTicket(root));
+  }
 
   const ticket = $(root, '[data-ticket]');
   const stamp = $(root, '[data-t-stamp]');
@@ -132,6 +139,29 @@ export function showTicket(root: HTMLElement, t: TicketData) {
     )
     .fromTo(ticket, { x: 0 }, { keyframes: { x: [-3, 3, -1, 0] }, duration: 0.22, ease: 'none' })
     .fromTo('.done__actions > *', { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, stagger: 0.06, ease: 'power3.out' }, '-=0.1');
+}
+
+/**
+ * Que el ticket quepa completo en la pantalla sin hacer scroll: si es más alto que el
+ * espacio disponible, se escala hacia abajo. Con pedidos enormes no baja de 68%, para
+ * que se siga leyendo; en ese caso sí deja hacer scroll.
+ */
+const MIN_SCALE = 0.68;
+let fitBound = false;
+function fitTicket(root: HTMLElement) {
+  const stage = $(root, '.done__stage');
+  const scroller = $(root, '[data-done-scroll]');
+  stage.style.transform = '';
+  stage.style.marginBottom = '';
+  const cs = getComputedStyle(scroller);
+  const avail = scroller.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const h = stage.offsetHeight;
+  const scale = Math.max(MIN_SCALE, Math.min(1, avail / h));
+  if (scale < 1) {
+    stage.style.transformOrigin = 'top center';
+    stage.style.transform = `scale(${scale})`;
+    stage.style.marginBottom = `${-h * (1 - scale)}px`; // quita el hueco que deja la escala
+  }
 }
 
 export function hideTicket(root: HTMLElement) {
