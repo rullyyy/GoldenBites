@@ -1,0 +1,693 @@
+---
+import { boxes, cookies } from '../data/menu';
+import GB from './GB.astro';
+
+const sizes = [...boxes, { id: 'loose', name: 'Sueltas', slots: 0, cols: 4, note: 'las que quieras, sin caja' }];
+---
+
+<section class="builder" id="caja">
+  <svg class="builder__wave" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 80V30c120 30 240 45 360 30S600 0 720 10s240 50 360 50 240-35 360-40v50Z" />
+  </svg>
+
+  <div class="wrap builder__inner">
+    <header class="builder__head" data-reveal>
+      <span class="eyebrow">Golden Boxes</span>
+      <h2 class="display">Arma tu <em>cajita</em></h2>
+      <p>Elige el tamaño, toca tus sabores y mira cómo se llena. Puedes repetir los que quieras; el precio es la suma de tus galletas.</p>
+    </header>
+
+    <div class="builder__grid">
+      <!-- controls -->
+      <div class="builder__controls">
+        <fieldset class="sizes">
+          <legend><span class="step">1</span> Tamaño</legend>
+          <div class="sizes__row">
+            {sizes.map((s, i) => (
+              <label class="size">
+                <input type="radio" name="box-size" value={s.id} checked={i === 1} />
+                <span class="size__card">
+                  <span class="size__icon" aria-hidden="true" style={`--cols:${s.cols}`}>
+                    {Array.from({ length: s.slots || 3 }, () => <i />)}
+                  </span>
+                  <span class="size__name">{s.name}</span>
+                  <span class="size__note">{s.slots ? `${s.slots} galletas` : 'sin caja'}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset class="flavors">
+          <legend><span class="step">2</span> Sabores <span class="flavors__hint">toca para agregar</span></legend>
+          <div class="flavors__grid">
+            {cookies.map((c) => (
+              <button type="button" class="flavor" data-flavor={c.id} style={`--tint:${c.tint}`}>
+                <span class="flavor__img">
+                  <img src={c.img.replace('.webp', '-sm.webp')} alt="" width="240" height="240" loading="lazy" />
+                </span>
+                <span class="flavor__name">{c.name}</span>
+                <span class="flavor__price">${c.price}</span>
+                <span class="flavor__count" data-flavor-count hidden>0</span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <div class="builder__tools">
+          <button type="button" class="chip" data-surprise>✦ Sorpréndeme</button>
+          <button type="button" class="chip chip--ghost" data-empty>Vaciar</button>
+        </div>
+      </div>
+
+      <!-- box stage -->
+      <div class="stage" data-stage>
+        <div class="stage__status" aria-live="polite">
+          <span class="stage__label" data-box-label>Box 6</span>
+          <span class="stage__progress"><b data-fill>0</b>/<span data-slots>6</span></span>
+        </div>
+
+        <div class="box" data-box>
+          <div class="box__base">
+            <ol class="box__slots" data-slots-grid></ol>
+          </div>
+          <div class="box__top" aria-hidden="true">
+            <span class="box__window"><span class="box__glare"></span></span>
+            <span class="ribbon" data-ribbon></span>
+            <span class="box__seal" data-seal><GB size="100%" g="#fff" b="#fff" cookies={false} /></span>
+          </div>
+        </div>
+
+        <div class="stage__foot">
+          <div class="stage__total">
+            <span>Total</span>
+            <strong class="display" data-total>$0</strong>
+          </div>
+          <button type="button" class="btn btn--pink" data-add-to-order disabled>Agregar al pedido</button>
+        </div>
+        <p class="stage__msg hand" data-msg></p>
+      </div>
+    </div>
+  </div>
+  <div class="mbar" data-mbar aria-hidden="true">
+    <a href="#caja" class="mbar__info" tabindex="-1">
+      <span class="mbar__label" data-mbar-label>Box 6</span>
+      <span class="mbar__dots" data-mbar-dots></span>
+    </a>
+    <strong class="mbar__total" data-mbar-total>$0</strong>
+    <button type="button" class="mbar__btn" data-mbar-add tabindex="-1" disabled>Agregar</button>
+  </div>
+</section>
+
+<div class="toast" data-toast role="status" aria-live="polite"></div>
+
+<style>
+  .builder {
+    position: relative;
+    background: var(--cocoa);
+    color: var(--cream);
+    padding-block: 40px clamp(80px, 10vw, 130px);
+    margin-top: 80px;
+  }
+  .builder__wave {
+    position: absolute;
+    left: 0;
+    bottom: calc(100% - 2px);
+    width: 100%;
+    height: 60px;
+    fill: var(--cocoa);
+  }
+  .builder__head {
+    max-width: 640px;
+    margin-bottom: 40px;
+  }
+  .builder__head .eyebrow {
+    color: var(--blush);
+  }
+  .builder__head h2 {
+    margin: 10px 0 14px;
+    font-size: clamp(3rem, 7.4vw, 5.6rem);
+  }
+  .builder__head em {
+    color: var(--pink);
+  }
+  .builder__head p {
+    margin: 0;
+    color: color-mix(in srgb, var(--cream) 78%, transparent);
+    font-size: 1.08rem;
+  }
+  .builder__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: clamp(28px, 5vw, 64px);
+    align-items: start;
+  }
+
+  fieldset {
+    border: 0;
+    margin: 0 0 28px;
+    padding: 0;
+    min-width: 0;
+  }
+  legend {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+    font-weight: 700;
+    font-size: 1.1rem;
+  }
+  .step {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--gold);
+    color: var(--cocoa);
+    font-family: var(--font-display);
+    font-weight: 800;
+  }
+
+  /* sizes */
+  .sizes__row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .size input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .size__card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 14px 8px 12px;
+    border-radius: 20px;
+    background: rgba(255, 253, 247, 0.06);
+    box-shadow: inset 0 0 0 2px rgba(255, 253, 247, 0.12);
+    cursor: pointer;
+    text-align: center;
+    transition: background 0.3s, box-shadow 0.3s, transform 0.4s var(--ease-bounce);
+  }
+  .size__card:hover {
+    transform: translateY(-3px);
+  }
+  .size input:checked + .size__card {
+    background: var(--blush);
+    color: var(--cocoa);
+    box-shadow: inset 0 0 0 2px var(--pink);
+  }
+  .size input:focus-visible + .size__card {
+    outline: 3px solid var(--pink);
+    outline-offset: 3px;
+  }
+  .size__icon {
+    display: grid;
+    grid-template-columns: repeat(var(--cols), 8px);
+    gap: 3px;
+    padding: 6px;
+    border-radius: 7px;
+    background: currentColor;
+    margin-bottom: 4px;
+    opacity: 0.9;
+  }
+  .size__icon i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--gold);
+  }
+  .size__name {
+    font-weight: 800;
+    font-size: 0.98rem;
+  }
+  .size__note {
+    font-size: 0.76rem;
+    opacity: 0.75;
+  }
+
+  /* flavors */
+  .flavors__hint {
+    font-family: var(--font-hand);
+    font-weight: 600;
+    font-size: 1.3rem;
+    color: var(--pink);
+  }
+  .flavors__grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .flavor {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px 6px 12px;
+    border: 0;
+    border-radius: 20px;
+    background: rgba(255, 253, 247, 0.06);
+    color: var(--cream);
+    transition: background 0.3s, transform 0.4s var(--ease-bounce);
+  }
+  .flavor:hover {
+    background: rgba(255, 253, 247, 0.12);
+  }
+  .flavor:active {
+    transform: scale(0.93);
+  }
+  .flavor__img {
+    position: relative;
+    width: 76%;
+    aspect-ratio: 1;
+    margin-bottom: 6px;
+  }
+  .flavor__img::before {
+    content: '';
+    position: absolute;
+    inset: 6%;
+    border-radius: 50%;
+    background: var(--tint);
+    opacity: 0.25;
+    transition: transform 0.5s var(--ease-bounce), opacity 0.3s;
+  }
+  .flavor:hover .flavor__img::before {
+    transform: scale(1.18);
+    opacity: 0.45;
+  }
+  .flavor img {
+    position: relative;
+    width: 100%;
+    height: auto;
+    filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.35));
+    transition: transform 0.6s var(--ease-out);
+  }
+  .flavor:hover img {
+    transform: rotate(-20deg) scale(1.06);
+  }
+  .flavor__name {
+    font-weight: 700;
+    font-size: 0.88rem;
+    line-height: 1.2;
+  }
+  .flavor__price {
+    font-size: 0.8rem;
+    color: var(--gold-soft);
+  }
+  .flavor__count {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    min-width: 26px;
+    height: 26px;
+    padding-inline: 6px;
+    display: grid;
+    place-items: center;
+    border-radius: 999px;
+    background: var(--pink);
+    color: #fff;
+    font-weight: 800;
+    font-size: 0.82rem;
+  }
+  .flavor__count[hidden] {
+    display: none;
+  }
+  .flavor.is-locked {
+    opacity: 0.45;
+  }
+
+  .builder__tools {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .chip {
+    padding: 10px 18px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--gold);
+    color: var(--cocoa);
+    font-weight: 700;
+    transition: transform 0.4s var(--ease-bounce), background 0.2s;
+  }
+  .chip:hover {
+    transform: rotate(-3deg) scale(1.05);
+  }
+  .chip--ghost {
+    background: transparent;
+    color: var(--cream);
+    box-shadow: inset 0 0 0 2px rgba(255, 253, 247, 0.3);
+  }
+
+  /* stage */
+  .stage {
+    position: sticky;
+    top: 90px;
+    padding: 22px;
+    border-radius: 34px;
+    background: radial-gradient(120% 90% at 50% 0%, #4c3022 0%, #2e1b12 100%);
+    box-shadow: inset 0 0 0 1px rgba(255, 253, 247, 0.08);
+  }
+  .stage__status {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 8px;
+    font-weight: 700;
+  }
+  .stage__label {
+    font-family: var(--font-display);
+    font-variation-settings: 'SOFT' 100, 'WONK' 1;
+    font-size: 1.6rem;
+    font-style: italic;
+    color: var(--blush);
+  }
+  .stage__progress {
+    font-variant-numeric: tabular-nums;
+    color: var(--gold-soft);
+  }
+  .stage__progress b {
+    color: var(--cream);
+    font-size: 1.3rem;
+  }
+
+  /* window box: pink frame + acetate window, gold ribbon when it's ready */
+  .box {
+    --frame: 26px;
+    --box-pink: #f3c4cc;
+    position: relative;
+    margin: 0 auto;
+    border-radius: 16px;
+    box-shadow: 0 30px 40px -22px rgba(0, 0, 0, 0.65), 0 2px 0 rgba(255, 255, 255, 0.08) inset;
+  }
+  .box__base {
+    position: relative;
+    padding: calc(var(--frame) + 8px);
+    border-radius: 16px;
+    background: linear-gradient(180deg, #fbf3ee, #f1e4dc);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.04);
+  }
+  .box__slots {
+    list-style: none;
+    margin: 0;
+    padding: 12px;
+    display: grid;
+    grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+    gap: 8px;
+    min-height: 120px;
+    align-items: start;
+  }
+  :global(.slot) {
+    position: relative;
+    aspect-ratio: 1;
+    min-width: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: rgba(199, 118, 155, 0.08);
+    box-shadow: inset 0 0 0 2px rgba(199, 118, 155, 0.35);
+    color: rgba(199, 118, 155, 0.7);
+    font-weight: 700;
+    font-size: 0.8rem;
+  }
+  :global(.slot.is-full) {
+    background: none;
+    box-shadow: none;
+  }
+  :global(.slot__cookie) {
+    position: absolute;
+    inset: -4%;
+    width: 108%;
+    height: 108%;
+    padding: 0;
+    border: 0;
+    background: none;
+    border-radius: 50%;
+  }
+  :global(.slot__cookie img) {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 6px 6px rgba(80, 40, 20, 0.35));
+  }
+  :global(.slot__cookie:hover img) {
+    filter: drop-shadow(0 6px 6px rgba(80, 40, 20, 0.35)) brightness(0.85);
+  }
+  :global(.slot__x) {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 22px;
+    height: 22px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--cocoa);
+    color: var(--cream);
+    font-size: 0.8rem;
+    opacity: 0;
+    transform: scale(0.5);
+    transition: opacity 0.2s, transform 0.3s var(--ease-bounce);
+  }
+  :global(.slot__cookie:hover .slot__x),
+  :global(.slot__cookie:focus-visible .slot__x) {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .box__top {
+    position: absolute;
+    inset: 0;
+    border-radius: 16px;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .box__window {
+    position: absolute;
+    inset: var(--frame);
+    border-radius: 10px;
+    /* the huge spread paints the frame around the window */
+    box-shadow:
+      0 0 0 200px var(--box-pink),
+      inset 0 3px 8px rgba(120, 60, 60, 0.28),
+      inset 0 0 0 1px rgba(160, 90, 90, 0.18);
+    overflow: hidden;
+  }
+  .box__glare {
+    position: absolute;
+    inset: -20%;
+    background:
+      linear-gradient(115deg, transparent 0 30%, rgba(255, 255, 255, 0.28) 34%, transparent 42%),
+      linear-gradient(115deg, transparent 0 52%, rgba(255, 255, 255, 0.14) 55%, transparent 60%);
+    transition: transform 1.2s var(--ease-out);
+  }
+  .box:hover .box__glare {
+    transform: translateX(12%);
+  }
+  .ribbon {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 16%;
+    width: 22px;
+    background: linear-gradient(90deg, var(--gold-deep), var(--gold) 30%, #d9b061 55%, var(--gold) 80%, var(--gold-deep));
+    box-shadow: 0 0 8px rgba(0, 0, 0, 0.25);
+    transform-origin: 50% 0;
+  }
+  .box__seal {
+    position: absolute;
+    right: calc(16% + 11px);
+    bottom: calc(var(--frame) * 0.2);
+    width: clamp(54px, 15%, 76px);
+    aspect-ratio: 1;
+    margin-right: calc(clamp(54px, 15%, 76px) / -2);
+    padding: 3%;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--gold);
+    box-shadow: 0 0 0 3px var(--gold-soft), 0 6px 12px rgba(0, 0, 0, 0.25);
+  }
+
+  .stage__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 22px;
+    flex-wrap: wrap;
+  }
+  .stage__total span {
+    display: block;
+    font-size: 0.8rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    opacity: 0.7;
+  }
+  .stage__total strong {
+    font-size: 2.6rem;
+    color: var(--gold-soft);
+    font-variant-numeric: tabular-nums;
+  }
+  .stage__msg {
+    min-height: 1.6em;
+    margin: 12px 0 0;
+    font-size: 1.4rem;
+    color: var(--blush);
+    text-align: center;
+  }
+
+  .mbar {
+    display: none;
+  }
+  @media (max-width: 960px) {
+    .mbar {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 8px 8px 18px;
+      border-radius: 999px;
+      background: var(--cream);
+      color: var(--cocoa);
+      box-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.55);
+      transform: translateY(150%);
+      transition: transform 0.5s var(--ease-bounce);
+    }
+    .mbar.is-on {
+      transform: none;
+    }
+  }
+  .mbar__info {
+    flex: 1;
+    min-width: 0;
+    text-decoration: none;
+  }
+  .mbar__label {
+    display: block;
+    font-weight: 800;
+    font-size: 0.9rem;
+  }
+  .mbar__dots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    font-size: 0.8rem;
+  }
+  .mbar__dots :global(i) {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1.5px var(--pink);
+    transition: background 0.3s, transform 0.3s var(--ease-bounce);
+  }
+  .mbar__dots :global(i.on) {
+    background: var(--gold);
+    box-shadow: none;
+    transform: scale(1.15);
+  }
+  .mbar__total {
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+    color: var(--gold-deep);
+  }
+  .mbar__btn {
+    padding: 10px 16px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--pink);
+    color: #fff;
+    font-weight: 700;
+  }
+  .mbar__btn[disabled] {
+    opacity: 0.45;
+  }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    z-index: 90;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 18px 10px 10px;
+    border-radius: 999px;
+    background: var(--cocoa);
+    color: var(--cream);
+    font-weight: 600;
+    box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.5);
+    transform: translate(-50%, 160%);
+    transition: transform 0.5s var(--ease-bounce);
+    max-width: calc(100vw - 32px);
+  }
+  .toast.is-on {
+    transform: translate(-50%, 0);
+  }
+  .toast :global(img) {
+    width: 36px;
+    height: 36px;
+  }
+
+  @media (max-width: 960px) {
+    .builder__grid {
+      grid-template-columns: 1fr;
+    }
+    .stage {
+      position: relative;
+      top: 0;
+      order: -1;
+    }
+  }
+  @media (max-width: 520px) {
+    .sizes__row,
+    .flavors__grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .size__card {
+      padding: 10px 4px;
+      border-radius: 16px;
+    }
+    .size__note {
+      display: none;
+    }
+    .size__name {
+      font-size: 0.8rem;
+    }
+    .flavor {
+      padding: 8px 2px 10px;
+      border-radius: 16px;
+    }
+    .flavor__name {
+      font-size: 0.74rem;
+    }
+    .stage {
+      padding: 14px;
+      border-radius: 26px;
+    }
+    .box {
+      --frame: 16px;
+    }
+    .box__slots {
+      padding: 6px;
+      gap: 5px;
+    }
+    .ribbon {
+      width: 16px;
+    }
+  }
+</style>
+
+<script>
+  import { initBuilder } from '../scripts/builder';
+  initBuilder();
+</script>

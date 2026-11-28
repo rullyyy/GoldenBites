@@ -1,0 +1,211 @@
+@import '@fontsource-variable/fraunces/full.css';
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource/caveat/600.css';
+
+:root {
+  /* Golden Bites palette — sampled from logo + menu */
+  --gold: #b28735;
+  --gold-deep: #8a6524;
+  --gold-soft: #e9cf98;
+  --pink: #cd7591;
+  --pink-deep: #a8527a;
+  --blush: #fbd9e5;
+  --blush-soft: #fcebf1;
+  --cream: #f7f5ec;
+  --paper: #fffdf7;
+  --cocoa: #3b2418;
+  --cocoa-soft: #6b4a37;
+  --ink: #2a1a11;
+
+  --font-display: 'Fraunces Variable', 'Fraunces', Georgia, serif;
+  --font-body: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-hand: 'Caveat', cursive;
+
+  --radius: 28px;
+  --shadow-cookie: 0 18px 30px -14px rgba(59, 36, 24, 0.45);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --gutter: clamp(16px, 4vw, 48px);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  overflow-x: clip;
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.55;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--pink);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+.display {
+  font-family: var(--font-display);
+  font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 144;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 0.92;
+}
+
+.hand {
+  font-family: var(--font-hand);
+  font-weight: 600;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 1240px;
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--pink-deep);
+}
+
+.eyebrow::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  background: currentColor;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+}
+
+.btn {
+  --bg: var(--cocoa);
+  --fg: var(--cream);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  padding: 0.95em 1.6em;
+  border: 0;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--fg);
+  font-weight: 700;
+  font-size: 1rem;
+  text-decoration: none;
+  transition: transform 0.35s var(--ease-bounce), box-shadow 0.35s var(--ease-out), background 0.2s;
+  box-shadow: 0 6px 0 0 color-mix(in srgb, var(--bg) 60%, black);
+}
+
+.btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 0 0 color-mix(in srgb, var(--bg) 60%, black);
+}
+
+.btn:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 0 color-mix(in srgb, var(--bg) 60%, black);
+}
+
+.btn--pink {
+  --bg: var(--pink);
+  --fg: #fff;
+}
+
+.btn--gold {
+  --bg: var(--gold);
+  --fg: #fff;
+}
+
+.btn--ghost {
+  --bg: transparent;
+  --fg: var(--cocoa);
+  box-shadow: inset 0 0 0 2px var(--cocoa);
+}
+
+.btn--ghost:hover,
+.btn--ghost:active {
+  box-shadow: inset 0 0 0 2px var(--cocoa);
+  background: var(--blush);
+}
+
+.btn[disabled] {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Elements revealed on scroll start hidden only when JS is running */
+.js [data-reveal] {
+  opacity: 0;
+  transform: translateY(40px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .js [data-reveal] {
+    opacity: 1;
+    transform: none;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

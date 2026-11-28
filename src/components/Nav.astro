@@ -1,0 +1,118 @@
+---
+import GB from './GB.astro';
+---
+
+<header class="nav" data-nav>
+  <div class="nav__inner wrap">
+    <a href="#top" class="nav__brand" aria-label="Golden Bites, inicio">
+      <GB size="48px" />
+      <span class="nav__name display">Golden<em>Bites</em></span>
+    </a>
+    <nav class="nav__links" aria-label="Principal">
+      <a href="#entregas">Cómo pedir</a>
+      <a href="#menu">Menú</a>
+      <a href="#caja">Arma tu caja</a>
+    </nav>
+    <a href="#pedido" class="nav__cart" data-cart-link>
+      <span class="nav__cart-label">Mi pedido</span>
+      <span class="nav__count" data-cart-count>0</span>
+    </a>
+  </div>
+</header>
+
+<style>
+  .nav {
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 50;
+    padding-block: 14px;
+    transition: transform 0.5s var(--ease-out), background 0.3s, box-shadow 0.3s;
+  }
+  .nav.is-scrolled {
+    background: color-mix(in srgb, var(--cream) 82%, transparent);
+    backdrop-filter: blur(14px) saturate(1.4);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    box-shadow: 0 1px 0 rgba(59, 36, 24, 0.08);
+  }
+  .nav.is-hidden {
+    transform: translateY(-110%);
+  }
+  .nav__inner {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+  }
+  .nav__brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    margin-right: auto;
+  }
+  .nav__name {
+    font-size: 1.45rem;
+    color: var(--gold);
+  }
+  .nav__name em {
+    font-style: normal;
+    color: var(--pink);
+  }
+  .nav__links {
+    display: flex;
+    gap: 6px;
+  }
+  .nav__links a {
+    position: relative;
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background 0.25s;
+  }
+  .nav__links a:hover {
+    background: var(--blush);
+  }
+  .nav__cart {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 6px 6px 16px;
+    border-radius: 999px;
+    background: var(--cocoa);
+    color: var(--cream);
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .nav__count {
+    display: grid;
+    place-items: center;
+    min-width: 32px;
+    height: 32px;
+    padding-inline: 8px;
+    border-radius: 999px;
+    background: var(--pink);
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+  }
+  .nav__count.bump {
+    animation: bump 0.5s var(--ease-bounce);
+  }
+  @keyframes bump {
+    40% {
+      transform: scale(1.35) rotate(-8deg);
+    }
+  }
+  @media (max-width: 760px) {
+    .nav__links {
+      display: none;
+    }
+    .nav__name {
+      display: none;
+    }
+  }
+  @media (max-width: 380px) {
+    .nav__cart-label {
+      display: none;
+    }
+  }
+</style>

@@ -1,0 +1,79 @@
+---
+/** Full wordmark rebuilt from masks so it can be recolored per background. */
+interface Props {
+  golden?: string;
+  bites?: string;
+  script?: string;
+  width?: string;
+  class?: string;
+}
+const {
+  golden = 'var(--gold)',
+  bites = 'var(--blush)',
+  script = 'var(--pink)',
+  width = '320px',
+  class: cls = '',
+} = Astro.props;
+---
+
+<span
+  class:list={['logo', cls]}
+  style={`--lg:${golden};--lb:${bites};--ls:${script};--w:${width}`}
+  role="img"
+  aria-label="Golden Bites — cookies and more"
+>
+  <span class="logo__part logo__golden"></span>
+  <span class="logo__part logo__bites"></span>
+  <span class="logo__part logo__script"></span>
+  <img class="logo__cookies" src="/brand/cookies.png" alt="" decoding="async" />
+</span>
+
+<style>
+  /* Coordinates are % of the cropped logo canvas (see tools/brand.mjs) */
+  .logo {
+    position: relative;
+    display: inline-block;
+    width: var(--w);
+    aspect-ratio: var(--logo-ar, 1300 / 545);
+  }
+  .logo__part {
+    position: absolute;
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+  }
+  .logo__golden {
+    background: var(--lg);
+    -webkit-mask-image: url('/brand/golden-mask.png');
+    mask-image: url('/brand/golden-mask.png');
+    left: var(--golden-x);
+    top: var(--golden-y);
+    width: var(--golden-w);
+    height: var(--golden-h);
+  }
+  .logo__bites {
+    background: var(--lb);
+    -webkit-mask-image: url('/brand/bites-mask.png');
+    mask-image: url('/brand/bites-mask.png');
+    left: var(--bites-x);
+    top: var(--bites-y);
+    width: var(--bites-w);
+    height: var(--bites-h);
+  }
+  .logo__script {
+    background: var(--ls);
+    -webkit-mask-image: url('/brand/script-mask.png');
+    mask-image: url('/brand/script-mask.png');
+    left: var(--script-x);
+    top: var(--script-y);
+    width: var(--script-w);
+    height: var(--script-h);
+  }
+  .logo__cookies {
+    position: absolute;
+    left: var(--cookies-x);
+    top: var(--cookies-y);
+    width: var(--cookies-w);
+  }
+</style>

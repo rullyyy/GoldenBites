@@ -1,0 +1,166 @@
+/**
+ * POST /api/order — recibe un pedido del sitio, lo valida y manda dos correos
+ * desde el Gmail del negocio: uno para Golden Bites y una confirmación al cliente.
+ *
+ * Variables en Cloudflare Pages (Settings → Variables and Secrets):
+ *   GMAIL_USER          goldenbites.hmo@gmail.com
+ *   GMAIL_APP_PASSWORD  contraseña de aplicación de Google (secreta)
+ *   TURNSTILE_SECRET    clave secreta de Turnstile (secreta)
+ *   ORDER_TO            (opcional) a dónde llegan los pedidos; por defecto GMAIL_USER
+ *   DRY_RUN             (opcional) "1" = no envía, regresa el HTML para revisarlo
+ */
+import { WorkerMailer } from 'worker-mailer';
+import { boxes, business, cookies } from '../../src/data/menu';
+import { zoneFor } from '../../src/data/delivery';
+import { customerEmail, ownerEmail, type Order } from '../_lib/emails';
+
+interface Env {
+  GMAIL_USER?: string;
+  GMAIL_APP_PASSWORD?: string;
+  TURNSTILE_SECRET?: string;
+  ORDER_TO?: string;
+  DRY_RUN?: string;
+}
+
+const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
+
+const cookieIds = new Set(cookies.map((c) => c.id));
+const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function folio() {
+  const d = new Date(Date.now() - 7 * 3600 * 1000); // hora de Hermosillo (UTC-7)
+  const ymd = d.toISOString().slice(2, 10).replace(/-/g, '');
+  const rnd = crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase().slice(0, 4).padStart(4, '0');
+  return `GB-${ymd}-${rnd}`;
+}
+
+/** Clave secreta de prueba de Cloudflare: siempre aprueba. Solo se usa en local (.dev.vars). */
+const TURNSTILE_TEST_SECRET = '1x0000000000000000000000000000000AA';
+
+async function verifyTurnstile(token: string, secret: string, ip: string | null) {
+  if (secret === TURNSTILE_TEST_SECRET) return token.length > 0;
+  const body = new FormData();
+  body.append('secret', secret);
+  body.append('response', token);
+  if (ip) body.append('remoteip', ip);
+  const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body });
+  const out = (await res.json()) as { success: boolean };
+  return out.success === true;
+}
+
+/** Valida el pedido y recalcula precios en el servidor (nunca confía en los del navegador). */
+function parseOrder(raw: any): Order | string {
+  const c = raw?.customer ?? {};
+  const customer = {
+    nombre: str(c.nombre, 80),
+    telefono: str(c.telefono, 25),
+    email: str(c.email, 120).toLowerCase(),
+    entrega: str(c.entrega, 20) === 'A domicilio' ? 'A domicilio' : 'Pick-up',
+    zona: '',
+    direccion: str(c.direccion, 200),
+    fecha: str(c.fecha, 10),
+    hora: str(c.hora, 5),
+    pago: str(c.pago, 20) === 'Efectivo' ? 'Efectivo' : 'Transferencia',
+    notas: str(c.notas, 600),
+  } as Order['customer'];
+
+  if (customer.nombre.length < 2) return 'Falta tu nombre.';
+  if (customer.telefono.replace(/\D/g, '').length < 10) return 'Revisa tu teléfono.';
+  if (!EMAIL_RE.test(customer.email)) return 'Revisa tu correo.';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(customer.fecha)) return 'Elige una fecha.';
+  if (customer.entrega === 'A domicilio') {
+    // la zona se calcula aquí con las coordenadas del pin; lo que diga el navegador no cuenta
+    const lat = Number(c.lat);
+    const lng = Number(c.lng);
+    if (!c.lat || !c.lng || !Number.isFinite(lat) || !Number.isFinite(lng)) return 'Marca en el mapa dónde te entregamos.';
+    const hit = zoneFor(lat, lng);
+    if (!hit) return 'Esa ubicación está fuera de nuestra zona de entrega.';
+    customer.zona = hit.id;
+    customer.km = hit.km;
+    customer.lat = Math.round(lat * 1e6) / 1e6;
+    customer.lng = Math.round(lng * 1e6) / 1e6;
+    if (customer.direccion.length < 5) return 'Falta la dirección de entrega.';
+  } else {
+    customer.direccion = '';
+  }
+
+  const items = Array.isArray(raw?.items) ? raw.items.slice(0, 12) : [];
+  if (!items.length) return 'Tu pedido está vacío.';
+  const clean: Order['items'] = [];
+  for (const it of items) {
+    const ids = (Array.isArray(it?.cookies) ? it.cookies : []).filter((id: unknown) => typeof id === 'string' && cookieIds.has(id));
+    if (it?.kind === 'box') {
+      const box = boxes.find((b) => b.id === it.boxId);
+      if (!box || ids.length !== box.slots) return 'Alguna caja no está completa.';
+      clean.push({ kind: 'box', boxId: box.id, cookies: ids });
+    } else {
+      if (!ids.length || ids.length > 48) return 'Revisa tus galletas sueltas.';
+      clean.push({ kind: 'loose', cookies: ids });
+    }
+  }
+  return { folio: folio(), customer, items: clean };
+}
+
+export const onRequestPost = async ({ request, env }: { request: Request; env: Env }) => {
+  let raw: any;
+  try {
+    raw = await request.json();
+  } catch {
+    return json({ ok: false, error: 'Pedido inválido.' }, 400);
+  }
+
+  // anti-robots
+  if (!env.TURNSTILE_SECRET) return json({ ok: false, error: 'Falta configurar Turnstile.' }, 500);
+  const human = await verifyTurnstile(str(raw?.token, 2048), env.TURNSTILE_SECRET, request.headers.get('CF-Connecting-IP'));
+  if (!human) return json({ ok: false, error: 'No pudimos verificar que eres humano. Recarga la página e intenta de nuevo.' }, 403);
+
+  const order = parseOrder(raw);
+  if (typeof order === 'string') return json({ ok: false, error: order }, 422);
+
+  const origin = new URL(request.url).origin;
+  const owner = ownerEmail(order, origin);
+  const client = customerEmail(order, origin);
+
+  if (env.DRY_RUN === '1') return json({ ok: true, folio: order.folio, dryRun: true, owner, client });
+
+  if (!env.GMAIL_USER || !env.GMAIL_APP_PASSWORD) return json({ ok: false, error: 'Falta configurar el correo.' }, 500);
+
+  const from = { name: business.name, email: env.GMAIL_USER };
+  try {
+    const mailer = await WorkerMailer.connect({
+      host: 'smtp.gmail.com',
+      port: 465,
+      secure: true,
+      credentials: { username: env.GMAIL_USER, password: env.GMAIL_APP_PASSWORD },
+      authType: 'plain',
+    });
+    await mailer.send({
+      from,
+      to: { email: env.ORDER_TO || env.GMAIL_USER },
+      reply: { name: order.customer.nombre, email: order.customer.email },
+      subject: owner.subject,
+      html: owner.html,
+      text: owner.text,
+    });
+    try {
+      await mailer.send({
+        from,
+        to: { name: order.customer.nombre, email: order.customer.email },
+        subject: client.subject,
+        html: client.html,
+        text: client.text,
+      });
+    } catch (e) {
+      // el pedido ya llegó al negocio; si falla la confirmación no lo marcamos como error
+      console.error('customer email failed', order.folio, e);
+    }
+    await mailer.close();
+  } catch (e) {
+    console.error('order email failed', order.folio, e);
+    return json({ ok: false, error: 'No pudimos enviar tu pedido. Intenta de nuevo o escríbenos por WhatsApp.' }, 502);
+  }
+
+  return json({ ok: true, folio: order.folio });
+};

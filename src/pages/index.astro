@@ -1,0 +1,76 @@
+---
+import Base from '../layouts/Base.astro';
+import Nav from '../components/Nav.astro';
+import Hero from '../components/Hero.astro';
+import Marquee from '../components/Marquee.astro';
+import Menu from '../components/Menu.astro';
+import Builder from '../components/Builder.astro';
+import Info from '../components/Info.astro';
+import Order from '../components/Order.astro';
+import Footer from '../components/Footer.astro';
+---
+
+<Base>
+  <Nav />
+  <main>
+    <Hero />
+    <Marquee />
+    <Info />
+    <Menu />
+    <Builder />
+    <Order />
+  </main>
+  <Footer />
+</Base>
+
+<script>
+  import { gsap } from 'gsap';
+  import { ScrollTrigger } from 'gsap/ScrollTrigger';
+  gsap.registerPlugin(ScrollTrigger);
+  // dev only: lets the preview tooling fast-forward animations
+  if (import.meta.env.DEV) (window as any).gsap = gsap;
+
+  // nav: solid on scroll, hide when scrolling down
+  const nav = document.querySelector<HTMLElement>('[data-nav]')!;
+  let lastY = scrollY;
+  addEventListener(
+    'scroll',
+    () => {
+      const y = scrollY;
+      nav.classList.toggle('is-scrolled', y > 20);
+      nav.classList.toggle('is-hidden', y > 400 && y > lastY + 4);
+      if (y < lastY - 4) nav.classList.remove('is-hidden');
+      lastY = y;
+    },
+    { passive: true },
+  );
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce) {
+    gsap.set('[data-reveal]', { opacity: 1, y: 0 });
+  } else {
+    ScrollTrigger.batch('[data-reveal]', {
+      start: 'top 88%',
+      once: true,
+      onEnter: (els) => gsap.to(els, { opacity: 1, y: 0, duration: 0.9, ease: 'expo.out', stagger: 0.08 }),
+    });
+
+    // cookies in the menu spin a little as you scroll past them
+    gsap.utils.toArray<HTMLElement>('.card__img').forEach((img, i) => {
+      gsap.fromTo(
+        img,
+        { rotate: i % 2 ? -50 : 50 },
+        { rotate: 0, ease: 'none', scrollTrigger: { trigger: img, start: 'top bottom', end: 'center 45%', scrub: 0.8 } },
+      );
+    });
+
+    // hero cookie rolls away on scroll
+    gsap.to('.hero__stage', {
+      yPercent: 18,
+      rotate: 8,
+      ease: 'none',
+      scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true },
+    });
+
+  }
+</script>

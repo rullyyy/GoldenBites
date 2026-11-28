@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.astro/
+.env
+npm-install.log
+.dev.vars
+.wrangler/
+wrangler-install.log
+tools/out/
+wrangler-dev.log

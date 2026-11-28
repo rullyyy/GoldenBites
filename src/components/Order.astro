@@ -1,0 +1,541 @@
+---
+import { shipping } from '../data/menu';
+const [inside, outside] = shipping.zones;
+const today = new Date();
+const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice(0, 10);
+---
+
+<section class="order" id="pedido">
+  <div class="wrap order__grid">
+    <div class="order__cart">
+      <span class="eyebrow">Tu pedido</span>
+      <h2 class="display">Casi <em>listo</em></h2>
+
+      <ul class="cart" data-cart role="list"></ul>
+      <div class="cart__empty" data-cart-empty>
+        <p class="hand">Aquí aparecerán tus cajas.</p>
+        <a href="#caja" class="btn btn--gold">Armar una caja</a>
+      </div>
+      <div class="cart__total" data-cart-total hidden>
+        <span class="cart__line">Galletas</span><span class="cart__line" data-cart-sub>$0</span>
+        <span class="cart__line">Envío</span><span class="cart__line" data-cart-ship>Pick-up · $0</span>
+        <span class="cart__grand">Total</span>
+        <strong class="display" data-cart-sum>$0</strong>
+        <div class="freebar" data-freebar>
+          <div class="freebar__track"><i data-freebar-fill></i></div>
+          <small data-freebar-msg></small>
+        </div>
+      </div>
+    </div>
+
+    <form class="form" data-order-form novalidate>
+      <div class="form__row">
+        <label class="field">
+          <span>Nombre</span>
+          <input name="nombre" autocomplete="name" required placeholder="¿A nombre de quién?" />
+        </label>
+        <label class="field">
+          <span>Teléfono / WhatsApp</span>
+          <input name="telefono" type="tel" autocomplete="tel" inputmode="tel" required placeholder="662 000 0000" pattern="[0-9 +()-]{10,}" />
+        </label>
+      </div>
+      <label class="field">
+        <span>Correo <small>(para enviarte la confirmación)</small></span>
+        <input name="email" type="email" autocomplete="email" required placeholder="tucorreo@ejemplo.com" />
+      </label>
+
+      <fieldset class="seg">
+        <legend>¿Cómo lo quieres?</legend>
+        <label><input type="radio" name="entrega" value="Pick-up" checked /><span>🛍️ Paso por él</span></label>
+        <label><input type="radio" name="entrega" value="A domicilio" /><span>🛵 A domicilio</span></label>
+      </fieldset>
+
+      <div class="ship" data-address hidden>
+        <div class="ship__head">
+          <span class="ship__title">¿Dónde te lo llevamos?</span>
+          <button type="button" class="ship__locate" data-locate>📍 Usar mi ubicación</button>
+        </div>
+        <div class="field addr">
+          <label for="direccion">Dirección y referencias</label>
+          <input
+            id="direccion"
+            name="direccion"
+            autocomplete="off"
+            placeholder="Escribe tu calle, número y colonia"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded="false"
+            aria-controls="addr-list"
+          />
+          <ul class="addr__list" id="addr-list" role="listbox" data-addr-list hidden></ul>
+        </div>
+        <div class="ship__map" data-map role="application" aria-label="Mapa para marcar tu ubicación de entrega"></div>
+        <p class="ship__zone" data-zone-msg aria-live="polite">Escribe tu dirección, toca el mapa o usa tu ubicación.</p>
+        <p class="ship__legend">
+          <i></i> Hasta {inside.maxKm} km: ${inside.price} · <i class="far"></i> hasta {outside.maxKm} km: ${outside.price} · Gratis desde ${shipping.freeFrom}
+        </p>
+        <input type="hidden" name="lat" />
+        <input type="hidden" name="lng" />
+      </div>
+
+      <div class="form__row">
+        <label class="field">
+          <span>Fecha deseada</span>
+          <input name="fecha" type="date" required min={minDate} />
+        </label>
+        <label class="field">
+          <span>Hora aprox.</span>
+          <input name="hora" type="time" />
+        </label>
+      </div>
+
+      <fieldset class="seg">
+        <legend>Pago</legend>
+        <label><input type="radio" name="pago" value="Transferencia" checked /><span>Transferencia</span></label>
+        <label><input type="radio" name="pago" value="Efectivo" /><span>Efectivo</span></label>
+      </fieldset>
+
+      <label class="field">
+        <span>Notas <small>(opcional)</small></span>
+        <textarea name="notas" rows="3" placeholder="¿Es para regalo? ¿Algún mensaje especial?"></textarea>
+      </label>
+
+      <input type="checkbox" name="botcheck" class="sr-only" tabindex="-1" autocomplete="off" />
+      <div class="form__captcha" data-turnstile></div>
+
+      <p class="form__note">
+        Preparamos tu pedido en <b>1 a 3 días</b> según el tamaño. Recibimos pedidos 24/7 y te confirmamos por correo o WhatsApp.
+      </p>
+      <button type="submit" class="btn btn--pink form__submit" data-submit>Enviar pedido</button>
+      <p class="form__error" data-error role="alert"></p>
+    </form>
+  </div>
+
+  <div class="done" data-done hidden>
+    <div class="done__card">
+      <div class="done__seal display">✓</div>
+      <h3 class="display">¡Pedido recibido!</h3>
+      <p>Tu folio es <b data-folio></b>. Te escribimos muy pronto para confirmar total, fecha y pago.</p>
+      <button type="button" class="btn btn--ghost" data-done-close>Seguir viendo</button>
+    </div>
+  </div>
+</section>
+
+<style>
+  .order {
+    padding-block: clamp(80px, 11vw, 140px);
+    background: var(--blush-soft);
+    position: relative;
+  }
+  .order__grid {
+    display: grid;
+    grid-template-columns: 1fr 1.1fr;
+    gap: clamp(28px, 5vw, 70px);
+    align-items: start;
+  }
+  .order h2 {
+    margin: 10px 0 26px;
+    font-size: clamp(3rem, 7vw, 5rem);
+    color: var(--cocoa);
+  }
+  .order h2 em {
+    color: var(--pink);
+  }
+
+  .cart {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 12px;
+  }
+  :global(.cart__item) {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 14px;
+    align-items: center;
+    padding: 14px;
+    border-radius: 22px;
+    background: var(--paper);
+    box-shadow: 0 14px 30px -22px rgba(59, 36, 24, 0.5);
+  }
+  :global(.cart__thumbs) {
+    display: flex;
+  }
+  :global(.cart__thumbs img) {
+    width: 44px;
+    height: 44px;
+    margin-left: -18px;
+    filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.2));
+  }
+  :global(.cart__thumbs img:first-child) {
+    margin-left: 0;
+  }
+  :global(.cart__title) {
+    font-weight: 800;
+  }
+  :global(.cart__desc) {
+    font-size: 0.86rem;
+    color: var(--cocoa-soft);
+  }
+  :global(.cart__right) {
+    text-align: right;
+  }
+  :global(.cart__price) {
+    display: block;
+    font-weight: 800;
+    font-size: 1.1rem;
+  }
+  :global(.cart__rm) {
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--pink-deep);
+    font-size: 0.82rem;
+    text-decoration: underline;
+  }
+  .cart__empty {
+    padding: 30px;
+    border-radius: 24px;
+    border: 2px dashed rgba(199, 118, 155, 0.5);
+    text-align: center;
+  }
+  .cart__empty p {
+    margin: 0 0 14px;
+    font-size: 1.6rem;
+    color: var(--pink-deep);
+  }
+  .cart__total {
+    margin-top: 18px;
+    padding-top: 18px;
+    border-top: 2px dashed rgba(59, 36, 24, 0.15);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+  }
+  .cart__line {
+    color: var(--cocoa-soft);
+    font-size: 0.95rem;
+  }
+  .cart__line:nth-child(even) {
+    text-align: right;
+    font-weight: 600;
+    color: var(--cocoa);
+  }
+  .cart__grand {
+    margin-top: 6px;
+    font-weight: 800;
+  }
+  .cart__total strong {
+    margin-top: 6px;
+    font-size: 2.6rem;
+    color: var(--gold);
+    text-align: right;
+  }
+  .freebar {
+    grid-column: 1 / -1;
+    margin-top: 10px;
+  }
+  .freebar__track {
+    height: 8px;
+    border-radius: 99px;
+    background: rgba(205, 117, 145, 0.18);
+    overflow: hidden;
+  }
+  .freebar__track i {
+    display: block;
+    height: 100%;
+    width: 0;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--pink), var(--gold));
+    transition: width 0.6s var(--ease-out);
+  }
+  .freebar small {
+    display: block;
+    margin-top: 6px;
+    color: var(--cocoa-soft);
+  }
+  .ship {
+    display: grid;
+    gap: 14px;
+    padding: 14px;
+    border-radius: 20px;
+    background: var(--blush-soft);
+  }
+  .ship__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .ship__title {
+    font-weight: 700;
+    font-size: 0.92rem;
+  }
+  .ship__locate {
+    padding: 8px 14px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--cocoa);
+    color: var(--cream);
+    font-weight: 700;
+    font-size: 0.88rem;
+  }
+  .ship__locate[disabled] {
+    opacity: 0.6;
+  }
+  .addr {
+    position: relative;
+  }
+  .addr__list {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    z-index: 20;
+    margin: 6px 0 0;
+    padding: 6px;
+    list-style: none;
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 18px 40px -12px rgba(59, 36, 24, 0.35);
+    font-weight: 500;
+  }
+  .addr__list :global(li) {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    padding: 10px 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 0.92rem;
+  }
+  .addr__list :global(li small) {
+    color: var(--cocoa-soft);
+  }
+  .addr__list :global(li[aria-selected='true']),
+  .addr__list :global(li:hover) {
+    background: var(--blush-soft);
+  }
+  .addr__list :global(li.is-note) {
+    cursor: default;
+    color: var(--cocoa-soft);
+    font-size: 0.85rem;
+  }
+  .ship__map {
+    height: 260px;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #eee9df;
+    box-shadow: inset 0 0 0 2px rgba(59, 36, 24, 0.12);
+    z-index: 0;
+  }
+  .ship__zone {
+    margin: 0;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: #fff;
+    font-weight: 600;
+    font-size: 0.95rem;
+  }
+  .ship__zone.is-in {
+    background: #e9f6ec;
+    color: #1e6b37;
+  }
+  .ship__zone.is-out {
+    background: #fdf3e2;
+    color: #8a5a12;
+  }
+  .ship__zone.is-none {
+    background: #fde8e8;
+    color: #a03030;
+  }
+  .ship__legend {
+    margin: -4px 0 0;
+    font-size: 0.82rem;
+    color: var(--cocoa-soft);
+  }
+  .ship__legend i {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    margin-right: 4px;
+    vertical-align: -1px;
+    border-radius: 3px;
+    background: rgba(178, 135, 53, 0.25);
+    box-shadow: inset 0 0 0 2px var(--gold);
+  }
+  .ship__legend i.far {
+    margin-left: 2px;
+    background: rgba(205, 117, 145, 0.12);
+    box-shadow: inset 0 0 0 2px var(--pink);
+  }
+  :global(.gb-pin) {
+    width: 34px;
+    height: 34px;
+    border-radius: 50% 50% 50% 0;
+    background: var(--pink);
+    transform: rotate(-45deg);
+    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3), inset 0 0 0 4px #fff;
+  }
+
+  .form {
+    display: grid;
+    gap: 16px;
+    padding: clamp(20px, 3vw, 34px);
+    border-radius: 32px;
+    background: var(--paper);
+    box-shadow: 0 30px 60px -40px rgba(59, 36, 24, 0.55);
+  }
+  .form__row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .field {
+    display: grid;
+    gap: 6px;
+    font-weight: 700;
+    font-size: 0.92rem;
+  }
+  .field small {
+    font-weight: 500;
+    color: var(--cocoa-soft);
+  }
+  .field input,
+  .field textarea {
+    width: 100%;
+    padding: 13px 16px;
+    border: 2px solid rgba(59, 36, 24, 0.12);
+    border-radius: 16px;
+    background: var(--cream);
+    font-weight: 500;
+    transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+  }
+  .field input:focus,
+  .field textarea:focus {
+    outline: none;
+    border-color: var(--pink);
+    background: #fff;
+    box-shadow: 0 0 0 4px rgba(199, 118, 155, 0.2);
+  }
+  .field input.is-invalid {
+    border-color: #c0392b;
+  }
+  .seg {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .seg legend {
+    width: 100%;
+    margin-bottom: 6px;
+    font-weight: 700;
+    font-size: 0.92rem;
+  }
+  .seg input {
+    position: absolute;
+    opacity: 0;
+  }
+  .seg span {
+    display: inline-block;
+    padding: 10px 18px;
+    border-radius: 999px;
+    background: var(--cream);
+    box-shadow: inset 0 0 0 2px rgba(59, 36, 24, 0.12);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, box-shadow 0.2s, transform 0.3s var(--ease-bounce);
+  }
+  .seg input:checked + span {
+    background: var(--cocoa);
+    color: var(--cream);
+    box-shadow: none;
+    transform: scale(1.04);
+  }
+  .seg input:focus-visible + span {
+    outline: 3px solid var(--pink);
+    outline-offset: 2px;
+  }
+  .form__captcha:empty {
+    display: none;
+  }
+  .form__note {
+    margin: 4px 0 0;
+    font-size: 0.9rem;
+    color: var(--cocoa-soft);
+  }
+  .form__submit {
+    width: 100%;
+    font-size: 1.1rem;
+    padding-block: 1.1em;
+  }
+  .form__error {
+    margin: 0;
+    min-height: 1.2em;
+    color: #b03a2e;
+    font-weight: 600;
+    font-size: 0.92rem;
+  }
+
+  .done {
+    position: fixed;
+    inset: 0;
+    z-index: 95;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: rgba(42, 26, 17, 0.55);
+    backdrop-filter: blur(6px);
+  }
+  .done[hidden] {
+    display: none;
+  }
+  .done__card {
+    max-width: 420px;
+    padding: 36px 28px 28px;
+    border-radius: 32px;
+    background: var(--cream);
+    text-align: center;
+  }
+  .done__seal {
+    width: 86px;
+    height: 86px;
+    margin: 0 auto 14px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--gold);
+    color: #fff;
+    font-size: 2.6rem;
+  }
+  .done h3 {
+    margin: 0 0 10px;
+    font-size: 2.4rem;
+    color: var(--cocoa);
+  }
+  .done p {
+    margin: 0 0 22px;
+    color: var(--cocoa-soft);
+  }
+
+  @media (max-width: 900px) {
+    .order__grid {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 520px) {
+    .form__row {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+
+<script>
+  import { initOrder } from '../scripts/order';
+  initOrder();
+</script>

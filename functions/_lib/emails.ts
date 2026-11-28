@@ -1,0 +1,257 @@
+/**
+ * Plantillas de correo de Golden Bites.
+ * Escritas con tablas y estilos en línea porque así las entienden Gmail, Outlook y Apple Mail.
+ */
+import { boxes, business, cookies, shipping, shippingCost } from '../../src/data/menu';
+
+export type Order = {
+  folio: string;
+  customer: {
+    nombre: string;
+    telefono: string;
+    email: string;
+    entrega: 'Pick-up' | 'A domicilio';
+    /** id de shipping.zones; vacío en pick-up */
+    zona: string;
+    /** ubicación del pin (solo a domicilio) */
+    lat?: number;
+    /** distancia aproximada desde la cocina */
+    km?: number;
+    lng?: number;
+    direccion: string;
+    fecha: string;
+    hora: string;
+    pago: 'Transferencia' | 'Efectivo';
+    notas: string;
+  };
+  items: Array<{ kind: 'box'; boxId: string; cookies: string[] } | { kind: 'loose'; cookies: string[] }>;
+};
+
+const C = {
+  gold: '#b28735',
+  goldSoft: '#e9cf98',
+  pink: '#cd7591',
+  pinkDeep: '#a8527a',
+  blush: '#fbd9e5',
+  blushSoft: '#fcebf1',
+  cream: '#f7f5ec',
+  paper: '#fffdf7',
+  cocoa: '#3b2418',
+  cocoaSoft: '#6b4a37',
+};
+const SERIF = "Georgia, 'Times New Roman', serif";
+const SANS = "-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+
+const byId = new Map(cookies.map((c) => [c.id, c]));
+const money = (n: number) => `$${n.toLocaleString('es-MX')}`;
+const esc = (s: string) =>
+  s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
+const priceOf = (ids: string[]) => ids.reduce((s, id) => s + (byId.get(id)?.price ?? 0), 0);
+const subtotal = (o: Order) => o.items.reduce((s, it) => s + priceOf(it.cookies), 0);
+const shipCost = (o: Order) => (o.customer.entrega === 'A domicilio' ? shippingCost(o.customer.zona, subtotal(o)) : 0);
+const total = (o: Order) => subtotal(o) + shipCost(o);
+const zoneName = (o: Order) => {
+  const name = shipping.zones.find((z) => z.id === o.customer.zona)?.name ?? '';
+  return o.customer.km != null ? `${name} · ${o.customer.km.toLocaleString('es-MX')} km` : name;
+};
+const mapsUrl = (o: Order) =>
+  o.customer.entrega === 'A domicilio' && o.customer.lat != null && o.customer.lng != null
+    ? `https://www.google.com/maps/search/?api=1&query=${o.customer.lat},${o.customer.lng}`
+    : null;
+const shipLabel = (o: Order) =>
+  o.customer.entrega === 'Pick-up' ? 'Pick-up' : shipCost(o) === 0 ? 'Gratis' : money(shipCost(o));
+const count = (o: Order) => o.items.reduce((s, it) => s + it.cookies.length, 0);
+const title = (it: Order['items'][number]) =>
+  it.kind === 'box' ? (boxes.find((b) => b.id === it.boxId)?.name ?? 'Caja') : 'Galletas sueltas';
+
+function grouped(ids: string[]) {
+  const m = new Map<string, number>();
+  ids.forEach((id) => m.set(id, (m.get(id) ?? 0) + 1));
+  return [...m].map(([id, n]) => ({ c: byId.get(id)!, n }));
+}
+
+function prettyDate(iso: string) {
+  const [y, mo, d] = iso.split('-').map(Number);
+  if (!y) return iso;
+  const dt = new Date(Date.UTC(y, mo - 1, d, 12));
+  return dt.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+}
+function prettyTime(hhmm: string) {
+  if (!hhmm) return '';
+  const [h, m] = hhmm.split(':').map(Number);
+  const ampm = h >= 12 ? 'pm' : 'am';
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${ampm}`;
+}
+const when = (o: Order) =>
+  `${prettyDate(o.customer.fecha)}${o.customer.hora ? ` · ${prettyTime(o.customer.hora)}` : ''}`;
+
+/* ---------------------------------------------------------------- blocks -- */
+
+function shell(origin: string, preheader: string, body: string) {
+  return `<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light only"><title>Golden Bites</title></head>
+<body style="margin:0;padding:0;background:${C.cream};">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${esc(preheader)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.cream};">
+<tr><td align="center" style="padding:28px 12px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;">
+    <tr><td align="center" style="padding:0 0 18px;">
+      <img src="${origin}/email/logo.png" width="200" alt="Golden Bites" style="display:block;width:200px;height:auto;border:0;border-radius:14px;">
+    </td></tr>
+    <tr><td style="background:${C.paper};border-radius:24px;overflow:hidden;box-shadow:0 10px 30px rgba(59,36,24,.08);">
+      ${body}
+    </td></tr>
+    <tr><td align="center" style="padding:22px 10px 0;font:13px/1.6 ${SANS};color:${C.cocoaSoft};">
+      Golden Bites · ${esc(business.city)}<br>
+      <a href="https://instagram.com/${business.instagram}" style="color:${C.pinkDeep};text-decoration:none;">@${business.instagram}</a>
+      &nbsp;·&nbsp;
+      <a href="https://wa.me/${business.whatsapp}" style="color:${C.pinkDeep};text-decoration:none;">WhatsApp ${business.phoneDisplay}</a>
+    </td></tr>
+  </table>
+</td></tr></table>
+</body></html>`;
+}
+
+function itemsTable(o: Order, origin: string) {
+  const rows = o.items
+    .map((it) => {
+      const g = grouped(it.cookies);
+      const thumbs = g
+        .map(
+          ({ c, n }) => `<div style="display:inline-block;vertical-align:top;width:76px;margin:0 6px 8px 0;text-align:center;">
+            <img src="${origin}/email/${c.id}.png" width="64" height="64" alt="${esc(c.name)}" style="display:block;width:64px;height:64px;border:0;margin:0 auto;">
+            <div style="font:600 12px/1.3 ${SANS};color:${C.cocoa};padding-top:4px;">${n > 1 ? `${n}× ` : ''}${esc(c.name)}</div>
+          </div>`,
+        )
+        .join('');
+      return `<tr><td style="padding:18px 24px;border-top:1px solid #f0e6dc;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+          <td style="font:700 18px/1.2 ${SERIF};color:${C.cocoa};">${esc(title(it))}
+            <span style="font:500 13px ${SANS};color:${C.cocoaSoft};">&nbsp;· ${it.cookies.length} galleta${it.cookies.length === 1 ? '' : 's'}</span></td>
+          <td align="right" style="font:700 17px ${SANS};color:${C.cocoa};white-space:nowrap;">${money(priceOf(it.cookies))}</td>
+        </tr></table>
+        <div style="margin-top:12px;font-size:0;">${thumbs}</div>
+      </td></tr>`;
+    })
+    .join('');
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}
+    <tr><td style="padding:18px 24px 22px;background:${C.blushSoft};">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+        <tr><td style="padding:2px 0;font:14px ${SANS};color:${C.cocoaSoft};">Galletas</td>
+            <td align="right" style="padding:2px 0;font:600 14px ${SANS};color:${C.cocoa};">${money(subtotal(o))}</td></tr>
+        <tr><td style="padding:2px 0;font:14px ${SANS};color:${C.cocoaSoft};">Envío${o.customer.entrega === 'A domicilio' ? ` · ${esc(zoneName(o))}` : ''}</td>
+            <td align="right" style="padding:2px 0;font:600 14px ${SANS};color:${C.cocoa};">${shipLabel(o)}</td></tr>
+        <tr><td style="padding-top:10px;font:600 13px ${SANS};letter-spacing:.12em;text-transform:uppercase;color:${C.pinkDeep};">Total</td>
+            <td align="right" style="padding-top:10px;font:800 30px ${SERIF};color:${C.gold};">${money(total(o))}</td></tr>
+      </table>
+    </td></tr>
+  </table>`;
+}
+
+const row = (k: string, v: string) =>
+  `<tr><td style="padding:6px 0;font:600 13px ${SANS};color:${C.cocoaSoft};width:110px;vertical-align:top;">${k}</td>
+   <td style="padding:6px 0;font:15px/1.45 ${SANS};color:${C.cocoa};">${v}</td></tr>`;
+
+function button(href: string, label: string, bg: string, fg = '#ffffff') {
+  return `<a href="${href}" style="display:inline-block;margin:0 8px 8px 0;padding:12px 20px;border-radius:999px;background:${bg};color:${fg};font:700 14px ${SANS};text-decoration:none;">${label}</a>`;
+}
+
+/* --------------------------------------------------------------- emails --- */
+
+export function ownerEmail(o: Order, origin: string) {
+  const c = o.customer;
+  const phone = c.telefono.replace(/\D/g, '').slice(-10);
+  const waText = encodeURIComponent(`¡Hola ${c.nombre}! Te escribimos de Golden Bites por tu pedido ${o.folio} 🍪`);
+  const body = `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr><td style="padding:28px 24px 8px;background:${C.cocoa};">
+        <div style="font:700 12px ${SANS};letter-spacing:.16em;text-transform:uppercase;color:${C.blush};">✦ Nuevo pedido</div>
+        <div style="font:800 34px/1.1 ${SERIF};color:${C.paper};padding:8px 0 4px;">${esc(c.nombre)}</div>
+        <div style="font:15px ${SANS};color:${C.goldSoft};padding-bottom:20px;">${o.folio} · ${count(o)} galletas · <b style="color:#fff;">${money(total(o))}</b></div>
+      </td></tr>
+      <tr><td style="padding:20px 24px 8px;">
+        ${button(`https://wa.me/52${phone}?text=${waText}`, 'WhatsApp al cliente', '#25a35a')}
+        ${button(`tel:+52${phone}`, 'Llamar', C.cocoa)}
+        ${button(`mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent(`Tu pedido ${o.folio} · Golden Bites`)}`, 'Responder por correo', C.blush, C.cocoa)}
+        ${mapsUrl(o) ? button(mapsUrl(o)!, '📍 Abrir en Google Maps', C.gold) : ''}
+      </td></tr>
+      <tr><td style="padding:8px 24px 18px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+          ${row('Entrega', `<b>${c.entrega}</b>${c.entrega === 'A domicilio' ? ` · ${esc(zoneName(o))}<br>${esc(c.direccion)}` : ''}`)}
+          ${row('Para', esc(when(o)))}
+          ${row('Pago', c.pago)}
+          ${row('Teléfono', esc(c.telefono))}
+          ${row('Correo', esc(c.email))}
+          ${c.notas ? row('Notas', `<i>${esc(c.notas).replace(/\n/g, '<br>')}</i>`) : ''}
+        </table>
+      </td></tr>
+    </table>
+    ${itemsTable(o, origin)}`;
+
+  const text = [
+    `Nuevo pedido ${o.folio}`,
+    '',
+    ...o.items.map((it) => `• ${title(it)}: ${grouped(it.cookies).map(({ c, n }) => `${n}× ${c.name}`).join(', ')} — ${money(priceOf(it.cookies))}`),
+    `Galletas: ${money(subtotal(o))} · Envío: ${shipLabel(o)}`,
+    `TOTAL: ${money(total(o))}`,
+    '',
+    `Cliente: ${c.nombre} · ${c.telefono} · ${c.email}`,
+    `Entrega: ${c.entrega}${c.entrega === 'A domicilio' ? ` (${zoneName(o)}) — ${c.direccion} — ${mapsUrl(o)}` : ''}`,
+    `Para: ${when(o)}`,
+    `Pago: ${c.pago}`,
+    c.notas ? `Notas: ${c.notas}` : '',
+  ].join('\n');
+
+  return {
+    subject: `🍪 Pedido ${o.folio} · ${c.nombre} · ${money(total(o))}`,
+    html: shell(origin, `${c.nombre} pidió ${count(o)} galletas para ${when(o)}`, body),
+    text,
+  };
+}
+
+export function customerEmail(o: Order, origin: string) {
+  const c = o.customer;
+  const first = c.nombre.split(/\s+/)[0];
+  const body = `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr><td style="padding:30px 24px 22px;background:${C.blush};">
+        <div style="font:700 12px ${SANS};letter-spacing:.16em;text-transform:uppercase;color:${C.pinkDeep};">✦ Pedido recibido</div>
+        <div style="font:800 34px/1.1 ${SERIF};color:${C.cocoa};padding:8px 0 10px;">¡Gracias, ${esc(first)}!</div>
+        <div style="font:16px/1.55 ${SANS};color:${C.cocoaSoft};">
+          Ya tenemos tu pedido. En breve te escribimos para confirmarlo y darte los datos de pago${c.entrega === 'Pick-up' ? ' y de dónde recogerlo' : ''}. Tu folio es
+          <b style="color:${C.cocoa};">${o.folio}</b>.
+        </div>
+      </td></tr>
+      <tr><td style="padding:20px 24px 6px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+          ${row('Entrega', `${c.entrega === 'Pick-up' ? 'Pasas por él (te enviamos la ubicación)' : `A domicilio · ${esc(zoneName(o))}<br>${esc(c.direccion)}`}`)}
+          ${row('Para', esc(when(o)))}
+          ${row('Pago', c.pago)}
+        </table>
+      </td></tr>
+    </table>
+    ${itemsTable(o, origin)}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr><td style="padding:22px 24px 26px;font:15px/1.55 ${SANS};color:${C.cocoaSoft};">
+        ¿Algún cambio? Responde este correo o escríbenos:<br><br>
+        ${button(`https://wa.me/${business.whatsapp}?text=${encodeURIComponent(`Hola, tengo una duda sobre mi pedido ${o.folio}`)}`, 'Escríbenos por WhatsApp', C.pink)}
+      </td></tr>
+    </table>`;
+
+  const text = [
+    `¡Gracias, ${first}! Recibimos tu pedido ${o.folio}.`,
+    '',
+    ...o.items.map((it) => `• ${title(it)}: ${grouped(it.cookies).map(({ c, n }) => `${n}× ${c.name}`).join(', ')} — ${money(priceOf(it.cookies))}`),
+    `Galletas: ${money(subtotal(o))} · Envío: ${shipLabel(o)} · Total: ${money(total(o))}`,
+    '',
+    `Entrega: ${c.entrega} · ${when(o)} · Pago: ${c.pago}`,
+    'Te escribimos pronto para confirmar. — Golden Bites',
+  ].join('\n');
+
+  return {
+    subject: `Recibimos tu pedido ${o.folio} 🍪 Golden Bites`,
+    html: shell(origin, `Tu pedido ${o.folio} está en camino al horno`, body),
+    text,
+  };
+}

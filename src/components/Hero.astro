@@ -1,0 +1,410 @@
+---
+import Scallop from './Scallop.astro';
+import Logo from './Logo.astro';
+import crumbs from '../data/crumbs.json';
+
+/** 'crumbs' = pedazos de galleta alrededor · 'cookies' = versión anterior con galletas */
+const HERO_STYLE: 'crumbs' | 'cookies' = 'crumbs';
+
+// Big broken pieces sit around the cookie; small crumbs scatter on a ring.
+// x/y are the piece's center in % of the stage, size is its width in %.
+const big = [
+  { x: 10, y: 14, size: 30, rot: -14 },
+  { x: 50, y: -2, size: 17, rot: 10 },
+  { x: 94, y: 52, size: 24, rot: 22 },
+  { x: 12, y: 84, size: 25, rot: 8 },
+  { x: 74, y: 96, size: 22, rot: -18 },
+];
+const ringAngles = [200, 160, 300, 330, 20, 120, 245, 60, 280, 95, 180, 15, 225];
+const crumbLayout = crumbs.slice(0, 5 + ringAngles.length).map((c, i) => {
+  const spot =
+    i < big.length
+      ? big[i]
+      : (() => {
+          const a = (ringAngles[i - big.length] * Math.PI) / 180;
+          const r = 47 + ((i * 7) % 9);
+          return { x: 50 + Math.cos(a) * r, y: 50 + Math.sin(a) * r, size: 4.5 + ((i * 5) % 4), rot: (i * 53) % 360 };
+        })();
+  return { ...c, ...spot, x: spot.x - spot.size / 2, y: spot.y - (spot.size * (c.h / c.w)) / 2, depth: i < big.length ? 1 + (i % 3) : 3 };
+});
+---
+
+<section class="hero" id="top">
+  <svg class="hero__arcs" viewBox="0 0 600 600" aria-hidden="true">
+    {Array.from({ length: 7 }, (_, i) => (
+      <circle cx="600" cy="0" r={120 + i * 46} pathLength="1" style={`--i:${i}`} />
+    ))}
+  </svg>
+  <svg class="hero__arcs hero__arcs--left" viewBox="0 0 600 600" aria-hidden="true">
+    {Array.from({ length: 5 }, (_, i) => (
+      <circle cx="0" cy="600" r={110 + i * 46} pathLength="1" style={`--i:${i}`} />
+    ))}
+  </svg>
+
+  <div class="hero__inner wrap">
+    <div class="hero__copy">
+      <div class="hero__logo" data-hero-in>
+        <Logo width="min(300px, 70vw)" />
+      </div>
+      <h1 class="hero__title display" data-hero-title>
+        <span class="line"><span>Cada</span></span>
+        <span class="line"><span>mordida,</span></span>
+        <span class="line"><span><em>dorada.</em></span></span>
+      </h1>
+      <p class="hero__lede" data-hero-in>
+        Galletas gorditas, suaves al centro y con orilla crujiente. Horneadas en Hermosillo. Arma tu caja con
+        tus favoritas y pásala a recoger, o te la llevamos.
+      </p>
+      <div class="hero__ctas" data-hero-in>
+        <a href="#caja" class="btn btn--pink">Arma tu caja</a>
+        <a href="#menu" class="btn btn--ghost">Ver menú</a>
+      </div>
+    </div>
+
+    <div class="hero__stage" data-hero-stage>
+      <div class="hero__plate"></div>
+      <img class="hero__cookie hero__cookie--main" src="/cookies/nutella.webp" alt="Galleta de Nutella" width="640" height="640" fetchpriority="high" data-float="1" />
+      {HERO_STYLE === 'cookies' ? (
+        <>
+          <img class="hero__cookie hero__cookie--a" src="/cookies/pistache-sm.webp" alt="" width="240" height="240" data-float="2" />
+          <img class="hero__cookie hero__cookie--b" src="/cookies/red-velvet-sm.webp" alt="" width="240" height="240" data-float="3" />
+          <img class="hero__cookie hero__cookie--c" src="/cookies/bday-sm.webp" alt="" width="240" height="240" data-float="4" />
+        </>
+      ) : (
+        crumbLayout.map((c) => (
+          <img
+            class="crumb"
+            src={c.src}
+            alt=""
+            width={c.w}
+            height={c.h}
+            data-crumb
+            data-depth={c.depth}
+            style={`left:${c.x}%;top:${c.y}%;width:${c.size}%;--r:${c.rot}deg`}
+          />
+        ))
+      )}
+      <span class="hero__badge"><Scallop><small>desde</small>$30</Scallop></span>
+      {HERO_STYLE === 'cookies' && <span class="hero__note hand" aria-hidden="true">
+        ¡recién horneadas!
+        <svg viewBox="0 0 80 50"><path d="M4 8c20 2 44 10 60 34m0 0-14-3m14 3 1-14" /></svg>
+      </span>}
+      {[1, 2, 3].map((i) => (
+        <svg class={`spark spark--${i}`} viewBox="0 0 40 40" aria-hidden="true">
+          <path d="M20 0C21 14 26 19 40 20 26 21 21 26 20 40 19 26 14 21 0 20 14 19 19 14 20 0Z" />
+        </svg>
+      ))}
+    </div>
+  </div>
+</section>
+
+<style>
+  .hero {
+    position: relative;
+    min-height: 100svh;
+    padding-top: 110px;
+    padding-bottom: 60px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+  }
+  .hero__arcs {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: min(620px, 80vw);
+    pointer-events: none;
+    fill: none;
+    stroke: var(--blush);
+    stroke-width: 16;
+  }
+  .hero__arcs--left {
+    top: auto;
+    right: auto;
+    bottom: 0;
+    left: 0;
+    width: min(440px, 60vw);
+    opacity: 0.8;
+  }
+  .hero__arcs circle {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: draw 1.6s var(--ease-out) forwards;
+    animation-delay: calc(0.15s + var(--i) * 0.09s);
+  }
+  @keyframes draw {
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  .hero__inner {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    align-items: center;
+    gap: 40px;
+  }
+  .hero__logo {
+    margin-bottom: 18px;
+    margin-left: -6px;
+  }
+  .hero__title {
+    margin: 0 0 22px;
+    font-size: clamp(3.4rem, 9vw, 7.6rem);
+    color: var(--cocoa);
+  }
+  .hero__title .line {
+    display: block;
+    overflow: hidden;
+    padding-bottom: 0.06em;
+  }
+  .hero__title .line > span {
+    display: inline-block;
+  }
+  .hero__title em {
+    font-style: italic;
+    color: var(--gold);
+    font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 144;
+  }
+  .hero__lede {
+    max-width: 30em;
+    margin: 0 0 30px;
+    font-size: 1.12rem;
+    color: var(--cocoa-soft);
+  }
+  .hero__ctas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+
+  /* stage */
+  .hero__stage {
+    position: relative;
+    aspect-ratio: 1;
+    width: 100%;
+    max-width: 560px;
+    justify-self: center;
+  }
+  .hero__plate {
+    position: absolute;
+    inset: 8%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, var(--blush-soft), var(--blush) 70%);
+    box-shadow: inset 0 -18px 40px rgba(199, 118, 155, 0.25);
+  }
+  .hero__cookie {
+    position: absolute;
+    height: auto;
+    filter: drop-shadow(var(--shadow-cookie));
+    will-change: transform;
+  }
+  .hero__cookie--main {
+    inset: 14%;
+    width: 72%;
+    height: auto;
+  }
+  .hero__cookie--a {
+    width: 28%;
+    left: -2%;
+    top: 6%;
+  }
+  .hero__cookie--b {
+    width: 24%;
+    right: -2%;
+    top: 46%;
+  }
+  .hero__cookie--c {
+    width: 26%;
+    left: 6%;
+    bottom: -2%;
+  }
+  .hero__badge {
+    position: absolute;
+    right: 8%;
+    top: 6%;
+    width: clamp(78px, 16%, 104px);
+    font-size: clamp(0.9rem, 1.6vw, 1.15rem);
+    animation: wobble 6s ease-in-out infinite;
+  }
+  .hero__badge :global(.scallop) {
+    width: 100%;
+  }
+  .hero__badge small {
+    display: block;
+    font-family: var(--font-body);
+    font-weight: 600;
+    font-size: 0.55em;
+    letter-spacing: 0.04em;
+    opacity: 0.9;
+  }
+  @keyframes wobble {
+    0%,
+    100% {
+      transform: rotate(-10deg);
+    }
+    50% {
+      transform: rotate(8deg) scale(1.05);
+    }
+  }
+  .hero__note {
+    position: absolute;
+    right: 0;
+    bottom: 6%;
+    font-size: 1.6rem;
+    color: var(--pink-deep);
+    transform: rotate(-6deg);
+  }
+  .hero__note svg {
+    position: absolute;
+    left: -64px;
+    top: -34px;
+    width: 64px;
+    transform: scaleX(-1) rotate(10deg);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .spark {
+    position: absolute;
+    width: 30px;
+    fill: var(--pink);
+    opacity: 0.8;
+    animation: twinkle 2.8s ease-in-out infinite;
+  }
+  .spark--1 {
+    left: 44%;
+    top: -2%;
+  }
+  .spark--2 {
+    right: 4%;
+    top: 34%;
+    width: 20px;
+    animation-delay: 0.8s;
+    fill: var(--gold);
+  }
+  .spark--3 {
+    left: 0;
+    top: 50%;
+    width: 22px;
+    animation-delay: 1.6s;
+  }
+  @keyframes twinkle {
+    0%,
+    100% {
+      transform: scale(0.6) rotate(0);
+      opacity: 0.3;
+    }
+    50% {
+      transform: scale(1.1) rotate(45deg);
+      opacity: 1;
+    }
+  }
+
+  .crumb {
+    position: absolute;
+    height: auto;
+    transform: rotate(var(--r));
+    filter: drop-shadow(0 10px 12px rgba(59, 36, 24, 0.28));
+    will-change: transform;
+    pointer-events: none;
+  }
+
+  @media (max-width: 900px) {
+    .hero {
+      padding-top: 96px;
+      min-height: auto;
+    }
+    .hero__inner {
+      grid-template-columns: 1fr;
+      gap: 24px;
+    }
+    .hero__stage {
+      order: -1;
+      max-width: 400px;
+    }
+    .hero__logo {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  import { gsap } from 'gsap';
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!reduce) {
+    const tl = gsap.timeline({ defaults: { ease: 'expo.out' } });
+    tl.from('[data-hero-title] .line > span', { yPercent: 110, rotate: 4, duration: 1.2, stagger: 0.1 })
+      .from('[data-hero-in]', { y: 24, opacity: 0, duration: 1, stagger: 0.08 }, '-=0.9')
+      .from('.hero__plate', { scale: 0.4, opacity: 0, duration: 1.2 }, 0)
+      .from('.hero__cookie--main', { scale: 0.3, rotate: -160, opacity: 0, duration: 1.6 }, 0.1)
+      .from(
+        '.hero__cookie--a, .hero__cookie--b, .hero__cookie--c',
+        { scale: 0, rotate: 90, duration: 1.1, stagger: 0.12, ease: 'back.out(2)' },
+        0.5,
+      )
+      .from('.hero__badge', { scale: 0, rotate: -120, duration: 0.9, ease: 'back.out(2.4)' }, 0.9)
+      .from('.hero__note', { opacity: 0, x: 20, duration: 0.8 }, 1.1);
+
+    // crumbs: burst out from the cookie, then drift slowly
+    const crumbsEls = gsap.utils.toArray<HTMLElement>('[data-crumb]');
+    if (crumbsEls.length) {
+      const stageEl = document.querySelector<HTMLElement>('[data-hero-stage]')!;
+      crumbsEls.forEach((el, i) => {
+        const s = stageEl.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        const dx = s.left + s.width / 2 - (r.left + r.width / 2);
+        const dy = s.top + s.height / 2 - (r.top + r.height / 2);
+        tl.from(el, { x: dx * 0.8, y: dy * 0.8, scale: 0.2, opacity: 0, duration: 1.3, ease: 'expo.out' }, 0.45 + i * 0.025);
+        gsap.to(el, {
+          y: `+=${6 + (i % 4) * 3}`,
+          rotation: `+=${i % 2 ? 8 : -8}`,
+          duration: 3.2 + (i % 5) * 0.5,
+          ease: 'sine.inOut',
+          yoyo: true,
+          repeat: -1,
+          delay: 1.9 + (i % 6) * 0.2,
+        });
+      });
+      if (matchMedia('(pointer: fine)').matches) {
+        const movers = crumbsEls.map((el) => ({
+          x: gsap.quickTo(el, 'x', { duration: 1, ease: 'power3' }),
+          k: Number(el.dataset.depth) * 9,
+        }));
+        window.addEventListener('pointermove', (e) => {
+          const nx = e.clientX / innerWidth - 0.5;
+          movers.forEach((m) => m.x(nx * m.k));
+        });
+      }
+    }
+
+    // idle float
+    document.querySelectorAll<HTMLElement>('[data-float]').forEach((el, i) => {
+      gsap.to(el, {
+        y: i === 0 ? -10 : -16,
+        rotate: i === 0 ? 6 : i % 2 ? 14 : -14,
+        duration: 3 + i * 0.6,
+        ease: 'sine.inOut',
+        yoyo: true,
+        repeat: -1,
+        delay: 1.6,
+      });
+    });
+
+    // gentle parallax on pointer
+    const stage = document.querySelector<HTMLElement>('[data-hero-stage]');
+    if (stage && matchMedia('(pointer: fine)').matches) {
+      const movers = [...stage.querySelectorAll<HTMLElement>('[data-float]')].map((el, i) => ({
+        x: gsap.quickTo(el, 'x', { duration: 0.8, ease: 'power3' }),
+        k: [8, 26, 20, 30][i],
+      }));
+      window.addEventListener('pointermove', (e) => {
+        const nx = e.clientX / innerWidth - 0.5;
+        movers.forEach((m) => m.x(nx * m.k));
+      });
+    }
+  }
+</script>

@@ -1,0 +1,263 @@
+import { gsap } from 'gsap';
+import {
+  cartCount,
+  cartTotal,
+  clearCart,
+  cookieById,
+  getCart,
+  itemSummary,
+  itemTitle,
+  money,
+  priceOf,
+  removeItem,
+  subscribe,
+} from './store';
+import { shipping, shippingCost } from '../data/menu';
+import { getDelivery, resetDeliveryMap, startDeliveryMap } from './delivery-map';
+
+/**
+ * Los pedidos van a /api/order (functions/api/order.ts en Cloudflare Pages), que manda
+ * los correos desde el Gmail del negocio. Si esa función no existe (astro dev),
+ * se usa Web3Forms o, sin clave, la app de correo del cliente.
+ */
+const KEY = import.meta.env.PUBLIC_WEB3FORMS_KEY as string | undefined;
+const FALLBACK_EMAIL = (import.meta.env.PUBLIC_ORDER_EMAIL as string | undefined) ?? '';
+
+const TURNSTILE_KEY =
+  (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY as string | undefined) || '1x00000000000000000000AA'; // clave de prueba de Cloudflare
+let widgetId: string | undefined;
+declare const turnstile: any;
+
+function loadTurnstile(el: HTMLElement) {
+  if (document.querySelector('script[data-cf-turnstile]')) return;
+  (window as any).onGbTurnstile = () => {
+    widgetId = turnstile.render(el, { sitekey: TURNSTILE_KEY, appearance: 'interaction-only', language: 'es' });
+  };
+  const s = document.createElement('script');
+  s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onGbTurnstile';
+  s.async = true;
+  s.dataset.cfTurnstile = '';
+  document.head.append(s);
+}
+const turnstileToken = () => (widgetId !== undefined ? turnstile.getResponse(widgetId) : '') || '';
+const resetTurnstile = () => widgetId !== undefined && turnstile.reset(widgetId);
+
+async function legacySend(id: string, data: FormData, resumen: string) {
+  if (KEY) {
+    const res = await fetch('https://api.web3forms.com/submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        access_key: KEY,
+        subject: `🍪 Nuevo pedido ${id} · ${data.get('nombre')}`,
+        from_name: 'Golden Bites · Pedidos web',
+        replyto: data.get('email'),
+        Pedido: resumen,
+      }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || json.success === false) throw new Error(json.message || 'send failed');
+  } else {
+    const subject = encodeURIComponent(`Pedido Golden Bites ${id}`);
+    location.href = `mailto:${FALLBACK_EMAIL}?subject=${subject}&body=${encodeURIComponent(resumen)}`;
+  }
+}
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+function folio() {
+  const d = new Date();
+  const ymd = `${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  return `GB-${ymd}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+}
+
+export function initOrder() {
+  const list = document.querySelector<HTMLElement>('[data-cart]')!;
+  const emptyEl = document.querySelector<HTMLElement>('[data-cart-empty]')!;
+  const totalWrap = document.querySelector<HTMLElement>('[data-cart-total]')!;
+  const sumEl = document.querySelector<HTMLElement>('[data-cart-sum]')!;
+  const form = document.querySelector<HTMLFormElement>('[data-order-form]')!;
+  const errEl = document.querySelector<HTMLElement>('[data-error]')!;
+  const submit = document.querySelector<HTMLButtonElement>('[data-submit]')!;
+  const address = document.querySelector<HTMLElement>('[data-address]')!;
+  const done = document.querySelector<HTMLElement>('[data-done]')!;
+  let lastCount = -1;
+
+  /** Galletas + envío según la zona del pin en el mapa, y la barra de "envío gratis". */
+  function renderTotals() {
+    const sub = cartTotal();
+    const home = form.querySelector<HTMLInputElement>('[name="entrega"]:checked')?.value === 'A domicilio';
+    const { zone: zoneId, hasPin } = getDelivery();
+    const zone = shipping.zones.find((z) => z.id === zoneId);
+    const ship = home ? shippingCost(zoneId ?? undefined, sub) : 0;
+    document.querySelector('[data-cart-sub]')!.textContent = money(sub);
+    document.querySelector('[data-cart-ship]')!.textContent = !home
+      ? 'Pick-up · $0'
+      : sub >= shipping.freeFrom
+        ? 'Gratis 🎉'
+        : !hasPin
+          ? 'Marca tu ubicación en el mapa'
+          : !zone
+            ? 'Fuera de cobertura'
+            : `${zone.name} · ${money(ship)}`;
+    sumEl.textContent = money(sub + ship);
+
+    const left = shipping.freeFrom - sub;
+    (document.querySelector('[data-freebar-fill]') as HTMLElement).style.width = `${Math.min(100, (sub / shipping.freeFrom) * 100)}%`;
+    document.querySelector('[data-freebar-msg]')!.textContent =
+      left > 0 ? `Te faltan ${money(left)} para envío gratis a domicilio 🛵` : '¡Tu envío a domicilio es gratis! 🛵';
+  }
+
+  // carga la verificación anti-robots cuando el formulario está cerca
+  const captcha = document.querySelector<HTMLElement>('[data-turnstile]')!;
+  new IntersectionObserver(
+    ([e], io) => {
+      if (!e.isIntersecting) return;
+      loadTurnstile(captcha);
+      io.disconnect();
+    },
+    { rootMargin: '600px' },
+  ).observe(form);
+
+  subscribe((cart) => {
+    list.innerHTML = cart
+      .map(
+        (it) => `<li class="cart__item" data-uid="${it.uid}">
+          <span class="cart__thumbs">${[...new Set(it.cookies)]
+            .slice(0, 4)
+            .map((id) => `<img src="${cookieById(id).img.replace('.webp', '-sm.webp')}" alt="">`)
+            .join('')}</span>
+          <span><span class="cart__title">${esc(itemTitle(it))}</span><br><span class="cart__desc">${esc(itemSummary(it.cookies))}</span></span>
+          <span class="cart__right"><span class="cart__price">${money(priceOf(it.cookies))}</span><button type="button" class="cart__rm" data-rm="${it.uid}">Quitar</button></span>
+        </li>`,
+      )
+      .join('');
+    emptyEl.hidden = cart.length > 0;
+    totalWrap.hidden = cart.length === 0;
+    renderTotals();
+
+    // nav counter
+    const count = cartCount(cart);
+    document.querySelectorAll<HTMLElement>('[data-cart-count]').forEach((el) => {
+      el.textContent = String(count);
+      if (lastCount !== -1 && count !== lastCount) {
+        el.classList.remove('bump');
+        void el.offsetWidth;
+        el.classList.add('bump');
+      }
+    });
+    lastCount = count;
+  });
+
+  list.addEventListener('click', (e) => {
+    const btn = (e.target as Element).closest<HTMLElement>('[data-rm]');
+    if (!btn) return;
+    const li = btn.closest('li')!;
+    gsap.to(li, { x: 40, opacity: 0, height: 0, padding: 0, duration: 0.35, ease: 'power2.in', onComplete: () => removeItem(btn.dataset.rm!) });
+  });
+
+  form.addEventListener('change', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (t.name === 'entrega') {
+      const home = t.value === 'A domicilio';
+      address.hidden = !home;
+      address.querySelector<HTMLInputElement>('[name="direccion"]')!.required = home;
+      if (home) startDeliveryMap(address, renderTotals);
+    }
+    if (t.name === 'entrega') renderTotals();
+    if (t.classList.contains('is-invalid') && t.checkValidity()) t.classList.remove('is-invalid');
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errEl.textContent = '';
+    const cart = getCart();
+    if (!cart.length) {
+      errEl.textContent = 'Tu pedido está vacío. Arma una caja primero 🍪';
+      document.querySelector('#caja')?.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    const invalid = [...form.querySelectorAll<HTMLInputElement>('input, textarea')].filter((el) => !el.checkValidity());
+    invalid.forEach((el) => el.classList.add('is-invalid'));
+    if (invalid.length) {
+      errEl.textContent = 'Revisa los campos marcados.';
+      invalid[0].focus();
+      return;
+    }
+    if (form.querySelector<HTMLInputElement>('[name="entrega"]:checked')?.value === 'A domicilio') {
+      const d = getDelivery();
+      if (!d.hasPin || !d.zone) {
+        errEl.textContent = d.hasPin
+          ? 'Esa ubicación está fuera de nuestra zona de entrega. Elige pick-up o escríbenos por WhatsApp.'
+          : 'Marca en el mapa dónde te entregamos.';
+        address.querySelector('[data-map]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+    }
+
+    const data = new FormData(form);
+    if (data.get('botcheck')) return;
+    let id = folio();
+    const lines = cart.map((it, i) => `${i + 1}. ${itemTitle(it)} — ${itemSummary(it.cookies)} — ${money(priceOf(it.cookies))}`);
+    const resumen = [
+      `Folio: ${id}`,
+      '',
+      ...lines,
+      '',
+      `Galletas: ${money(cartTotal(cart))}`,
+      `Envío: ${document.querySelector('[data-cart-ship]')!.textContent}`,
+      `TOTAL: ${document.querySelector('[data-cart-sum]')!.textContent}`,
+      '',
+      `Nombre: ${data.get('nombre')}`,
+      `Teléfono: ${data.get('telefono')}`,
+      `Correo: ${data.get('email')}`,
+      `Entrega: ${data.get('entrega')}${data.get('entrega') === 'A domicilio' ? ` — ${data.get('direccion')} — https://maps.google.com/?q=${data.get('lat')},${data.get('lng')}` : ''}`,
+      `Fecha: ${data.get('fecha')}${data.get('hora') ? ` a las ${data.get('hora')}` : ''}`,
+      `Pago: ${data.get('pago')}`,
+      data.get('notas') ? `Notas: ${data.get('notas')}` : '',
+    ]
+      .filter((l) => l !== null)
+      .join('\n');
+
+    submit.disabled = true;
+    submit.textContent = 'Enviando…';
+    try {
+      const res = await fetch('/api/order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token: turnstileToken(),
+          items: cart.map((it) => ({ kind: it.kind, boxId: it.kind === 'box' ? it.boxId : undefined, cookies: it.cookies })),
+          customer: Object.fromEntries([...data].filter(([k]) => k !== 'botcheck')),
+        }),
+      });
+      if (res.status === 404 || res.status === 405) {
+        // sin la función de Cloudflare (p. ej. en astro dev): usa el respaldo
+        await legacySend(id, data, resumen);
+      } else {
+        const out = await res.json().catch(() => ({}));
+        if (!res.ok || !out.ok) {
+          errEl.textContent = out.error || 'No pudimos enviar tu pedido. Intenta de nuevo o escríbenos por WhatsApp.';
+          resetTurnstile();
+          return;
+        }
+        id = out.folio;
+      }
+      document.querySelector('[data-folio]')!.textContent = id;
+      done.hidden = false;
+      gsap.from('.done__card', { scale: 0.85, opacity: 0, duration: 0.5, ease: 'power3.out' });
+      clearCart();
+      form.reset();
+      address.hidden = true;
+      resetDeliveryMap();
+      resetTurnstile();
+    } catch {
+      errEl.textContent = 'No pudimos enviar tu pedido. Revisa tu conexión e intenta de nuevo.';
+    } finally {
+      submit.disabled = false;
+      submit.textContent = 'Enviar pedido';
+    }
+  });
+
+  document.querySelector('[data-done-close]')?.addEventListener('click', () => (done.hidden = true));
+}

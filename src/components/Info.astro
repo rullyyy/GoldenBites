@@ -1,0 +1,150 @@
+---
+import GB from './GB.astro';
+import { shipping } from '../data/menu';
+
+const [inside, outside] = shipping.zones;
+const steps = [
+  { n: '01', t: 'Arma tu caja', d: 'Box 4, Box 6, Party Box de 12 o galletas sueltas. Repite tus favoritas sin problema.' },
+  { n: '02', t: 'Envía tu pedido', d: 'Elige fecha, pick-up o domicilio y forma de pago. Ves el total con envío y te llega un folio al instante.' },
+  { n: '03', t: 'Te confirmamos', d: 'Te escribimos para confirmar y darte los datos de pago o de pick-up. Luego, ¡a hornear!' },
+];
+const facts = [
+  { k: '1–3 días', v: 'de preparación, según tu pedido' },
+  { k: '24/7', v: 'recibimos pedidos a cualquier hora' },
+  { k: `Envío gratis desde $${shipping.freeFrom}`, v: `si no: $${inside.price} cerca, $${outside.price} más lejos (Hermosillo)` },
+  { k: 'Transferencia o efectivo', v: 'sin anticipo' },
+];
+---
+
+<section class="info" id="entregas">
+  <div class="wrap">
+    <header class="info__head" data-reveal>
+      <span class="eyebrow">Así de fácil</span>
+      <h2 class="display">De nuestro horno <em>a tus manos</em></h2>
+    </header>
+
+    <ol class="steps" role="list">
+      {steps.map((s, i) => (
+        <li class="step" data-reveal style={`--r:${[-2, 1.5, -1][i]}deg`}>
+          <span class="step__n display">{s.n}</span>
+          <h3>{s.t}</h3>
+          <p>{s.d}</p>
+        </li>
+      ))}
+    </ol>
+
+    <ul class="facts" role="list">
+      {facts.map((f) => (
+        <li class="fact" data-reveal>
+          <GB size="40px" g="var(--pink)" b="var(--gold)" cookies={false} />
+          <span>
+            <strong>{f.k}</strong>
+            <small>{f.v}</small>
+          </span>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<style>
+  .info {
+    padding-block: clamp(90px, 12vw, 150px);
+  }
+  .info__head {
+    text-align: center;
+    margin-bottom: 50px;
+  }
+  .info__head h2 {
+    margin: 10px auto 0;
+    max-width: 14ch;
+    font-size: clamp(2.8rem, 6.4vw, 4.8rem);
+    color: var(--cocoa);
+  }
+  .info__head em {
+    color: var(--gold);
+  }
+  .steps {
+    list-style: none;
+    margin: 0 0 60px;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 22px;
+  }
+  .step {
+    padding: 28px 26px;
+    border-radius: var(--radius);
+    background: var(--paper);
+    transform: rotate(var(--r));
+    box-shadow: 0 24px 40px -30px rgba(59, 36, 24, 0.45);
+    transition: transform 0.5s var(--ease-bounce);
+  }
+  .step:nth-child(2) {
+    background: var(--blush);
+  }
+  .step:nth-child(3) {
+    background: var(--gold-soft);
+  }
+  .step:hover {
+    transform: rotate(0) translateY(-6px);
+  }
+  .step__n {
+    font-size: 3.6rem;
+    color: var(--pink);
+    font-style: italic;
+  }
+  .step:nth-child(2) .step__n {
+    color: var(--cocoa);
+  }
+  .step:nth-child(3) .step__n {
+    color: var(--gold-deep);
+  }
+  .step h3 {
+    margin: 8px 0 6px;
+    font-size: 1.35rem;
+  }
+  .step p {
+    margin: 0;
+    color: var(--cocoa-soft);
+  }
+  .facts {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+  }
+  .fact {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    border-radius: 22px;
+    box-shadow: inset 0 0 0 2px rgba(176, 134, 58, 0.3);
+  }
+  .fact strong {
+    display: block;
+    line-height: 1.2;
+  }
+  .fact small {
+    color: var(--cocoa-soft);
+  }
+  @media (max-width: 900px) {
+    .steps {
+      grid-template-columns: 1fr;
+    }
+    .step {
+      transform: none;
+    }
+    .facts {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  @media (max-width: 480px) {
+    .facts {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

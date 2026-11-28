@@ -1,0 +1,53 @@
+---
+/** Scalloped price sticker, like the one on the printed menu. */
+interface Props {
+  color?: string;
+  class?: string;
+}
+const { color = 'var(--pink)', class: cls = '' } = Astro.props;
+
+// build a scalloped circle path
+const n = 14, R = 46, r = 6.2;
+let d = '';
+for (let i = 0; i < n; i++) {
+  const a0 = (i / n) * Math.PI * 2;
+  const a1 = ((i + 1) / n) * Math.PI * 2;
+  const x0 = 50 + R * Math.cos(a0), y0 = 50 + R * Math.sin(a0);
+  const x1 = 50 + R * Math.cos(a1), y1 = 50 + R * Math.sin(a1);
+  d += (i === 0 ? `M${x0.toFixed(2)},${y0.toFixed(2)}` : '') + `A${r},${r} 0 0 1 ${x1.toFixed(2)},${y1.toFixed(2)}`;
+}
+d += 'Z';
+---
+
+<span class:list={['scallop', cls]} style={`--c:${color}`}>
+  <svg viewBox="0 0 100 100" aria-hidden="true"><path d={d} fill="currentColor"></path></svg>
+  <span class="scallop__txt"><slot /></span>
+</span>
+
+<style>
+  .scallop {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 72px;
+    aspect-ratio: 1;
+    color: var(--c);
+  }
+  .scallop svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    filter: drop-shadow(0 4px 6px rgba(59, 36, 24, 0.2));
+  }
+  .scallop__txt {
+    position: relative;
+    color: #fff;
+    font-family: var(--font-display);
+    font-variation-settings: 'SOFT' 100, 'WONK' 1;
+    font-weight: 800;
+    font-size: 1.35em;
+    line-height: 1;
+    text-align: center;
+  }
+</style>

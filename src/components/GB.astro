@@ -1,0 +1,80 @@
+---
+/**
+ * GB monogram rebuilt from the original logo letters (as alpha masks),
+ * so each letter can take any brand color.
+ */
+interface Props {
+  g?: string;
+  b?: string;
+  cookies?: boolean;
+  size?: string;
+  class?: string;
+  label?: string;
+}
+const {
+  g = 'var(--gold)',
+  b = 'var(--blush)',
+  cookies = true,
+  size = '64px',
+  class: cls = '',
+  label = 'Golden Bites',
+} = Astro.props;
+---
+
+<span
+  class:list={['gb', cls]}
+  style={`--g:${g};--b:${b};--s:${size}`}
+  role="img"
+  aria-label={label}
+>
+  <span class="gb__g"></span>
+  <span class="gb__b"></span>
+  {cookies && <img class="gb__c" src="/brand/cookies.png" alt="" loading="lazy" decoding="async" />}
+</span>
+
+<style>
+  .gb {
+    position: relative;
+    display: inline-block;
+    width: var(--s);
+    aspect-ratio: 1 / 1;
+    flex: none;
+  }
+  .gb__g,
+  .gb__b {
+    position: absolute;
+    -webkit-mask-size: contain;
+    mask-size: contain;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-position: center;
+  }
+  .gb__g {
+    left: 2%;
+    top: 4%;
+    width: 52%;
+    height: 66%;
+    background: var(--g);
+    -webkit-mask-image: url('/brand/g-mask.png');
+    mask-image: url('/brand/g-mask.png');
+    z-index: 1;
+  }
+  .gb__b {
+    left: 40%;
+    top: 40%;
+    width: 44%;
+    height: 58%;
+    background: var(--b);
+    -webkit-mask-image: url('/brand/b-mask.png');
+    mask-image: url('/brand/b-mask.png');
+    z-index: 0;
+  }
+  .gb__c {
+    position: absolute;
+    left: 50%;
+    top: 12%;
+    width: 46%;
+    z-index: 2;
+  }
+</style>
