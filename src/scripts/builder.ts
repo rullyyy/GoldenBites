@@ -92,13 +92,12 @@ export function initBuilder() {
       badge.textContent = String(count);
       btn.classList.toggle('is-locked', isFull());
     });
-    // mobile sticky bar
-    $('[data-mbar-label]').textContent = mode.name;
-    $('[data-mbar-total]').textContent = money(priceOf(picks));
-    $('[data-mbar-dots]').innerHTML = mode.slots
-      ? Array.from({ length: mode.slots }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')
-      : `${n} galleta${n === 1 ? '' : 's'}`;
-    $<HTMLButtonElement>('[data-mbar-add]').disabled = !ready();
+    // avisa el estado de la caja (la barra inferior del pedido lo usa)
+    document.dispatchEvent(
+      new CustomEvent<BoxState>('gb:box', {
+        detail: { name: mode.name, count: n, slots: mode.slots, ready: ready(), total: priceOf(picks) },
+      }),
+    );
     const left = mode.slots - n;
     msgEl.textContent = !mode.slots
       ? n
@@ -255,7 +254,7 @@ export function initBuilder() {
     addItem(mode.slots ? { kind: 'box', boxId: mode.id, cookies: [...picks] } : { kind: 'loose', cookies: [...picks] });
     toast(`${mode.name} agregada a tu pedido`, picks[0]);
     const box = $('[data-box]');
-    const cartLink = document.querySelector('[data-cart-link]');
+    const cartLink = document.querySelector('[data-flow-cart]') ?? document.querySelector('[data-cart-link]');
     if (!reduce() && cartLink) {
       const a = box.getBoundingClientRect();
       const b = cartLink.getBoundingClientRect();
@@ -275,40 +274,26 @@ export function initBuilder() {
     } else empty(false);
   });
 
-  // "Agregar" buttons in the menu feed the box
-  document.addEventListener('click', (e) => {
-    const btn = (e.target as Element).closest<HTMLElement>('[data-add]');
-    if (!btn) return;
-    const id = btn.dataset.add!;
-    const ok = add(id, null);
-    const c = cookieById(id);
-    toast(ok ? `${c.name} → ${mode.name} (${picks.length}${mode.slots ? `/${mode.slots}` : ''})` : 'Tu caja está llena — ve a “Arma tu caja”', id, ok);
-  });
-
-  // mobile bar: visible while picking flavors and the box itself is off-screen
-  const mbar = $('[data-mbar]');
-  $('[data-mbar-add]').addEventListener('click', () => addBtn.click());
-  let inBuilder = false;
-  let stageVisible = false;
-  const sync = () => mbar.classList.toggle('is-on', inBuilder && !stageVisible);
-  new IntersectionObserver(
-    ([e]) => {
-      inBuilder = e.isIntersecting;
-      sync();
-    },
-    { rootMargin: '-30% 0px -30% 0px' },
-  ).observe($('#caja'));
-  new IntersectionObserver(
-    ([e]) => {
-      stageVisible = e.isIntersecting;
-      sync();
-    },
-    { threshold: 0.35 },
-  ).observe($('[data-box]'));
+  // la barra inferior del pedido puede pedir "agregar esta caja"
+  document.addEventListener('gb:add-box', () => addBtn.click());
 
   renderSlots();
   renderMeta();
+
+  // viene del menú: /pedido?sabor=nutella → esa galleta ya entra a la caja
+  const params = new URLSearchParams(location.search);
+  const sabor = params.get('sabor');
+  if (sabor && cookies.some((c) => c.id === sabor)) {
+    params.delete('sabor');
+    history.replaceState(history.state, '', `${location.pathname}${params.size ? `?${params}` : ''}${location.hash}`);
+    setTimeout(() => {
+      add(sabor, document.querySelector(`[data-flavor="${sabor}"]`));
+      toast(`${cookieById(sabor).name} ya está en tu caja. Elige las demás 🍪`, sabor, false);
+    }, reduce() ? 0 : 500);
+  }
 }
+
+export type BoxState = { name: string; count: number; slots: number; ready: boolean; total: number };
 
 let toastTimer = 0;
 function toast(text: string, cookieId?: string, link = true) {

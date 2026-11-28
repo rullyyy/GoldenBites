@@ -13,7 +13,7 @@ const groups = [
     <header class="menu__head" data-reveal>
       <span class="eyebrow">Golden Cookies</span>
       <h2 class="menu__title display">El <em>menú</em></h2>
-      <p>Cada galleta pesa lo que debe: gruesa, generosa y con el centro todavía suave. Toca <b>Agregar</b> y se va directo a tu caja.</p>
+      <p>Cada galleta pesa lo que debe: gruesa, generosa y con el centro todavía suave. Toca <b>Pedir</b> y empieza tu caja con esa galleta.</p>
     </header>
 
     {groups.map((g) => (
@@ -35,9 +35,9 @@ const groups = [
                 <div class="card__body">
                   <h4 class="card__name display">{c.name}</h4>
                   <p class="card__blurb">{c.blurb}</p>
-                  <button type="button" class="card__add" data-add={c.id} aria-label={`Agregar ${c.name} a mi caja`}>
-                    <span class="card__plus" aria-hidden="true">+</span> Agregar
-                  </button>
+                  <a href={`/pedido?sabor=${c.id}`} class="card__add" aria-label={`Pedir ${c.name}`}>
+                    <span class="card__plus" aria-hidden="true">+</span> Pedir
+                  </a>
                 </div>
               </li>
             ))}
@@ -181,6 +181,7 @@ const groups = [
     background: var(--blush);
     color: var(--cocoa);
     font-weight: 700;
+    text-decoration: none;
     transition: background 0.25s, transform 0.4s var(--ease-bounce);
   }
   .card__add:hover {

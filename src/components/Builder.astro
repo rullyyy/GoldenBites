@@ -2,10 +2,15 @@
 import { boxes, cookies } from '../data/menu';
 import GB from './GB.astro';
 
+interface Props {
+  /** dentro del flujo /pedido: sin ola ni margen superior y con encabezado compacto */
+  flow?: boolean;
+}
+const { flow = false } = Astro.props;
 const sizes = [...boxes, { id: 'loose', name: 'Sueltas', slots: 0, cols: 4, note: 'las que quieras, sin caja' }];
 ---
 
-<section class="builder" id="caja">
+<section class:list={['builder', { 'builder--flow': flow }]} id="caja">
   <svg class="builder__wave" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true">
     <path d="M0 80V30c120 30 240 45 360 30S600 0 720 10s240 50 360 50 240-35 360-40v50Z" />
   </svg>
@@ -89,14 +94,6 @@ const sizes = [...boxes, { id: 'loose', name: 'Sueltas', slots: 0, cols: 4, note
       </div>
     </div>
   </div>
-  <div class="mbar" data-mbar aria-hidden="true">
-    <a href="#caja" class="mbar__info" tabindex="-1">
-      <span class="mbar__label" data-mbar-label>Box 6</span>
-      <span class="mbar__dots" data-mbar-dots></span>
-    </a>
-    <strong class="mbar__total" data-mbar-total>$0</strong>
-    <button type="button" class="mbar__btn" data-mbar-add tabindex="-1" disabled>Agregar</button>
-  </div>
 </section>
 
 <div class="toast" data-toast role="status" aria-live="polite"></div>
@@ -108,6 +105,19 @@ const sizes = [...boxes, { id: 'loose', name: 'Sueltas', slots: 0, cols: 4, note
     color: var(--cream);
     padding-block: 40px clamp(80px, 10vw, 130px);
     margin-top: 80px;
+  }
+  .builder--flow {
+    margin-top: 0;
+    padding-top: 28px;
+  }
+  .builder--flow .builder__wave {
+    display: none;
+  }
+  .builder--flow .builder__head {
+    margin-bottom: 24px;
+  }
+  .builder--flow .builder__head h2 {
+    font-size: clamp(2.4rem, 6vw, 3.6rem);
   }
   .builder__wave {
     position: absolute;
@@ -539,76 +549,6 @@ const sizes = [...boxes, { id: 'loose', name: 'Sueltas', slots: 0, cols: 4, note
     font-size: 1.4rem;
     color: var(--blush);
     text-align: center;
-  }
-
-  .mbar {
-    display: none;
-  }
-  @media (max-width: 960px) {
-    .mbar {
-      position: fixed;
-      left: 12px;
-      right: 12px;
-      bottom: 12px;
-      z-index: 60;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 8px 8px 8px 18px;
-      border-radius: 999px;
-      background: var(--cream);
-      color: var(--cocoa);
-      box-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.55);
-      transform: translateY(150%);
-      transition: transform 0.5s var(--ease-bounce);
-    }
-    .mbar.is-on {
-      transform: none;
-    }
-  }
-  .mbar__info {
-    flex: 1;
-    min-width: 0;
-    text-decoration: none;
-  }
-  .mbar__label {
-    display: block;
-    font-weight: 800;
-    font-size: 0.9rem;
-  }
-  .mbar__dots {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 3px;
-    font-size: 0.8rem;
-  }
-  .mbar__dots :global(i) {
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    box-shadow: inset 0 0 0 1.5px var(--pink);
-    transition: background 0.3s, transform 0.3s var(--ease-bounce);
-  }
-  .mbar__dots :global(i.on) {
-    background: var(--gold);
-    box-shadow: none;
-    transform: scale(1.15);
-  }
-  .mbar__total {
-    font-family: var(--font-display);
-    font-size: 1.3rem;
-    color: var(--gold-deep);
-  }
-  .mbar__btn {
-    padding: 10px 16px;
-    border: 0;
-    border-radius: 999px;
-    background: var(--pink);
-    color: #fff;
-    font-weight: 700;
-  }
-  .mbar__btn[disabled] {
-    opacity: 0.45;
   }
 
   .toast {

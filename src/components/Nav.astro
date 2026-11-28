@@ -1,19 +1,23 @@
 ---
 import GB from './GB.astro';
+interface Props {
+  current?: 'inicio' | 'pedido';
+}
+const { current = 'inicio' } = Astro.props;
 ---
 
 <header class="nav" data-nav>
   <div class="nav__inner wrap">
-    <a href="#top" class="nav__brand" aria-label="Golden Bites, inicio">
+    <a href="/" class="nav__brand" aria-label="Golden Bites, inicio">
       <GB size="48px" />
       <span class="nav__name display">Golden<em>Bites</em></span>
     </a>
     <nav class="nav__links" aria-label="Principal">
-      <a href="#entregas">Cómo pedir</a>
-      <a href="#menu">Menú</a>
-      <a href="#caja">Arma tu caja</a>
+      <a href="/#entregas">Cómo pedir</a>
+      <a href="/#menu">Menú</a>
+      <a href="/pedido" aria-current={current === 'pedido' ? 'page' : undefined}>Arma tu caja</a>
     </nav>
-    <a href="#pedido" class="nav__cart" data-cart-link>
+    <a href="/pedido#confirmar" class="nav__cart" data-cart-link>
       <span class="nav__cart-label">Mi pedido</span>
       <span class="nav__count" data-cart-count>0</span>
     </a>
@@ -69,7 +73,8 @@ import GB from './GB.astro';
     text-decoration: none;
     transition: background 0.25s;
   }
-  .nav__links a:hover {
+  .nav__links a:hover,
+  .nav__links a[aria-current='page'] {
     background: var(--blush);
   }
   .nav__cart {

@@ -1,0 +1,101 @@
+---
+/** Barra inferior tipo app, solo en celular (página de inicio). */
+---
+
+<nav class="tabbar" aria-label="Navegación rápida">
+  <a href="/#top" class="tabbar__item">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4.5v-5.5h-5V21H5a1 1 0 0 1-1-1Z" /></svg>
+    <span>Inicio</span>
+  </a>
+  <a href="/#menu" class="tabbar__item">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><circle cx="9.3" cy="10" r="1.3" class="fill" /><circle cx="14.6" cy="9.2" r="1.1" class="fill" /><circle cx="13.6" cy="14.6" r="1.4" class="fill" /><circle cx="9" cy="14.8" r="0.9" class="fill" /></svg>
+    <span>Menú</span>
+  </a>
+  <a href="/pedido" class="tabbar__item tabbar__item--cta">
+    <span class="tabbar__icon">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16l-1.4 10.2a1 1 0 0 1-1 .8H6.4a1 1 0 0 1-1-.8Z" /><path d="M8.5 9V7.5a3.5 3.5 0 0 1 7 0V9" /></svg>
+      <b class="tabbar__count" data-cart-count data-empty>0</b>
+    </span>
+    <span>Pedir</span>
+  </a>
+</nav>
+
+<style>
+  .tabbar {
+    display: none;
+  }
+  @media (max-width: 760px) {
+    .tabbar {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: calc(10px + env(safe-area-inset-bottom));
+      z-index: 60;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      padding: 6px;
+      border-radius: 22px;
+      background: color-mix(in srgb, var(--cocoa) 94%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 14px 30px -10px rgba(0, 0, 0, 0.5);
+    }
+    :global(body) {
+      padding-bottom: 86px;
+    }
+  }
+  .tabbar__item {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    padding: 7px 4px 6px;
+    border-radius: 16px;
+    color: color-mix(in srgb, var(--cream) 78%, transparent);
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.2s, color 0.2s;
+  }
+  .tabbar__item:active {
+    background: rgba(255, 253, 247, 0.08);
+  }
+  .tabbar__item svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .tabbar__item svg .fill {
+    fill: currentColor;
+    stroke: none;
+  }
+  .tabbar__item--cta {
+    background: var(--pink);
+    color: #fff;
+  }
+  .tabbar__icon {
+    position: relative;
+    display: block;
+  }
+  .tabbar__count {
+    position: absolute;
+    top: -5px;
+    right: -11px;
+    min-width: 18px;
+    height: 18px;
+    padding-inline: 4px;
+    display: grid;
+    place-items: center;
+    border-radius: 999px;
+    background: var(--cream);
+    color: var(--pink-deep);
+    font-size: 0.68rem;
+  }
+  .tabbar__count[data-empty] {
+    display: none;
+  }
+</style>

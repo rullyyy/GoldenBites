@@ -4,9 +4,9 @@ import Nav from '../components/Nav.astro';
 import Hero from '../components/Hero.astro';
 import Marquee from '../components/Marquee.astro';
 import Menu from '../components/Menu.astro';
-import Builder from '../components/Builder.astro';
 import Info from '../components/Info.astro';
-import Order from '../components/Order.astro';
+import OrderCta from '../components/OrderCta.astro';
+import TabBar from '../components/TabBar.astro';
 import Footer from '../components/Footer.astro';
 ---
 
@@ -17,53 +17,19 @@ import Footer from '../components/Footer.astro';
     <Marquee />
     <Info />
     <Menu />
-    <Builder />
-    <Order />
+    <OrderCta />
   </main>
   <Footer />
+  <TabBar />
 </Base>
 
 <script>
   import { gsap } from 'gsap';
-  import { ScrollTrigger } from 'gsap/ScrollTrigger';
-  import { credits } from '../data/menu';
-  gsap.registerPlugin(ScrollTrigger);
+  import { initPage } from '../scripts/page';
+  initPage();
 
-  // firma para quien abra la consola del navegador
-  console.log(
-    `%c🍪 Golden Bites%c\nDiseño y desarrollo por ${credits.name} · ${credits.url}`,
-    'font: 700 16px Georgia, serif; color: #b28735',
-    'font: 12px system-ui, sans-serif; color: #cd7591',
-  );
-  // dev only: lets the preview tooling fast-forward animations
-  if (import.meta.env.DEV) (window as any).gsap = gsap;
-
-  // nav: solid on scroll, hide when scrolling down
-  const nav = document.querySelector<HTMLElement>('[data-nav]')!;
-  let lastY = scrollY;
-  addEventListener(
-    'scroll',
-    () => {
-      const y = scrollY;
-      nav.classList.toggle('is-scrolled', y > 20);
-      nav.classList.toggle('is-hidden', y > 400 && y > lastY + 4);
-      if (y < lastY - 4) nav.classList.remove('is-hidden');
-      lastY = y;
-    },
-    { passive: true },
-  );
-
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduce) {
-    gsap.set('[data-reveal]', { opacity: 1, y: 0 });
-  } else {
-    ScrollTrigger.batch('[data-reveal]', {
-      start: 'top 88%',
-      once: true,
-      onEnter: (els) => gsap.to(els, { opacity: 1, y: 0, duration: 0.9, ease: 'expo.out', stagger: 0.08 }),
-    });
-
-    // cookies in the menu spin a little as you scroll past them
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    // las galletas del menú giran un poco al pasar
     gsap.utils.toArray<HTMLElement>('.card__img').forEach((img, i) => {
       gsap.fromTo(
         img,
@@ -72,13 +38,12 @@ import Footer from '../components/Footer.astro';
       );
     });
 
-    // hero cookie rolls away on scroll
+    // la galleta del hero se aleja al bajar
     gsap.to('.hero__stage', {
       yPercent: 18,
       rotate: 8,
       ease: 'none',
       scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true },
     });
-
   }
 </script>

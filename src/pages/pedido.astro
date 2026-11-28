@@ -1,0 +1,62 @@
+---
+import Base from '../layouts/Base.astro';
+import Nav from '../components/Nav.astro';
+import Stepper from '../components/Stepper.astro';
+import Builder from '../components/Builder.astro';
+import Order from '../components/Order.astro';
+import FlowBar from '../components/FlowBar.astro';
+import Footer from '../components/Footer.astro';
+---
+
+<Base
+  title="Arma tu pedido · Golden Bites"
+  description="Arma tu caja de galletas Golden Bites, elige pick-up o entrega a domicilio en Hermosillo y confirma tu pedido en 3 pasos."
+>
+  <Nav current="pedido" />
+  <main class="flow">
+    <Stepper />
+
+    <!-- Paso 1: la caja -->
+    <div class="flow__step" data-step="caja">
+      <Builder flow />
+      <section class="mini wrap" aria-labelledby="mini-title">
+        <h2 id="mini-title" class="mini__title">En tu pedido</h2>
+        <ul class="cart" data-cart role="list"></ul>
+        <p class="mini__empty hand" data-cart-empty>Arma tu primera caja y agrégala con el botón de abajo.</p>
+      </section>
+    </div>
+
+    <!-- Pasos 2 y 3: entrega y confirmar -->
+    <Order />
+  </main>
+  <Footer />
+  <FlowBar />
+</Base>
+
+<style>
+  .flow {
+    padding-top: 76px;
+    min-height: 100svh;
+  }
+  .mini {
+    padding-block: 28px 40px;
+  }
+  .mini__title {
+    margin: 0 0 14px;
+    font-size: 1.15rem;
+  }
+  .mini__empty {
+    margin: 0;
+    font-size: 1.4rem;
+    color: var(--pink-deep);
+  }
+</style>
+
+<script>
+  import { initPage } from '../scripts/page';
+  import { initOrder } from '../scripts/order';
+  import { initFlow } from '../scripts/flow';
+  initPage({ hideNavOnScroll: false });
+  const order = initOrder();
+  initFlow(order);
+</script>

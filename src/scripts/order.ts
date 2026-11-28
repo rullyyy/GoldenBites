@@ -1,6 +1,5 @@
 import { gsap } from 'gsap';
 import {
-  cartCount,
   cartTotal,
   clearCart,
   cookieById,
@@ -74,8 +73,9 @@ function folio() {
 }
 
 export function initOrder() {
-  const list = document.querySelector<HTMLElement>('[data-cart]')!;
-  const emptyEl = document.querySelector<HTMLElement>('[data-cart-empty]')!;
+  // la lista del pedido puede aparecer en varios pasos (caja y confirmar)
+  const lists = [...document.querySelectorAll<HTMLElement>('[data-cart]')];
+  const empties = [...document.querySelectorAll<HTMLElement>('[data-cart-empty]')];
   const totalWrap = document.querySelector<HTMLElement>('[data-cart-total]')!;
   const sumEl = document.querySelector<HTMLElement>('[data-cart-sum]')!;
   const form = document.querySelector<HTMLFormElement>('[data-order-form]')!;
@@ -83,7 +83,6 @@ export function initOrder() {
   const submit = document.querySelector<HTMLButtonElement>('[data-submit]')!;
   const address = document.querySelector<HTMLElement>('[data-address]')!;
   const done = document.querySelector<HTMLElement>('[data-done]')!;
-  let lastCount = -1;
 
   /** Galletas + envío según la zona del pin en el mapa, y la barra de "envío gratis". */
   function renderTotals() {
@@ -110,7 +109,7 @@ export function initOrder() {
       left > 0 ? `Te faltan ${money(left)} para envío gratis a domicilio 🛵` : '¡Tu envío a domicilio es gratis! 🛵';
   }
 
-  // carga la verificación anti-robots cuando el formulario está cerca
+  // carga la verificación anti-robots cuando el botón de enviar está a la vista (paso 3)
   const captcha = document.querySelector<HTMLElement>('[data-turnstile]')!;
   new IntersectionObserver(
     ([e], io) => {
@@ -118,11 +117,11 @@ export function initOrder() {
       loadTurnstile(captcha);
       io.disconnect();
     },
-    { rootMargin: '600px' },
-  ).observe(form);
+    { rootMargin: '400px' },
+  ).observe(submit);
 
   subscribe((cart) => {
-    list.innerHTML = cart
+    const html = cart
       .map(
         (it) => `<li class="cart__item" data-uid="${it.uid}">
           <span class="cart__thumbs">${[...new Set(it.cookies)]
@@ -134,67 +133,76 @@ export function initOrder() {
         </li>`,
       )
       .join('');
-    emptyEl.hidden = cart.length > 0;
+    lists.forEach((l) => (l.innerHTML = html));
+    empties.forEach((el) => (el.hidden = cart.length > 0));
     totalWrap.hidden = cart.length === 0;
     renderTotals();
+  });
 
-    // nav counter
-    const count = cartCount(cart);
-    document.querySelectorAll<HTMLElement>('[data-cart-count]').forEach((el) => {
-      el.textContent = String(count);
-      if (lastCount !== -1 && count !== lastCount) {
-        el.classList.remove('bump');
-        void el.offsetWidth;
-        el.classList.add('bump');
+  lists.forEach((list) =>
+    list.addEventListener('click', (e) => {
+      const btn = (e.target as Element).closest<HTMLElement>('[data-rm]');
+      if (!btn) return;
+      const li = btn.closest('li')!;
+      gsap.to(li, { x: 40, opacity: 0, height: 0, padding: 0, duration: 0.35, ease: 'power2.in', onComplete: () => removeItem(btn.dataset.rm!) });
+    }),
+  );
+
+  /**
+   * Revisa los datos del paso 2 (contacto, fecha y ubicación).
+   * Marca los campos con error, enfoca el primero y regresa el mensaje, o null si todo está bien.
+   */
+  function validateDetails(): string | null {
+    const fields = [...form.querySelectorAll<HTMLInputElement>('[data-step="entrega"] input, [data-step="entrega"] textarea')];
+    const invalid = fields.filter((el) => !el.checkValidity());
+    fields.forEach((el) => el.classList.toggle('is-invalid', invalid.includes(el)));
+    if (invalid.length) {
+      invalid[0].focus();
+      return 'Revisa los campos marcados.';
+    }
+    if (form.querySelector<HTMLInputElement>('[name="entrega"]:checked')?.value === 'A domicilio') {
+      const d = getDelivery();
+      if (!d.hasPin || !d.zone) {
+        address.querySelector('[data-map]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return d.hasPin
+          ? 'Esa ubicación está fuera de nuestra zona de entrega. Elige pick-up o escríbenos por WhatsApp.'
+          : 'Marca en el mapa dónde te entregamos.';
       }
-    });
-    lastCount = count;
-  });
+    }
+    return null;
+  }
+  const goto = (step: string) => document.dispatchEvent(new CustomEvent('gb:goto', { detail: step }));
 
-  list.addEventListener('click', (e) => {
-    const btn = (e.target as Element).closest<HTMLElement>('[data-rm]');
-    if (!btn) return;
-    const li = btn.closest('li')!;
-    gsap.to(li, { x: 40, opacity: 0, height: 0, padding: 0, duration: 0.35, ease: 'power2.in', onComplete: () => removeItem(btn.dataset.rm!) });
-  });
+  /** Muestra u oculta el mapa según la opción de entrega marcada. */
+  function syncEntrega() {
+    const home = form.querySelector<HTMLInputElement>('[name="entrega"]:checked')?.value === 'A domicilio';
+    address.hidden = !home;
+    address.querySelector<HTMLInputElement>('[name="direccion"]')!.required = home;
+    if (home) startDeliveryMap(address, renderTotals);
+    renderTotals();
+  }
 
   form.addEventListener('change', (e) => {
     const t = e.target as HTMLInputElement;
-    if (t.name === 'entrega') {
-      const home = t.value === 'A domicilio';
-      address.hidden = !home;
-      address.querySelector<HTMLInputElement>('[name="direccion"]')!.required = home;
-      if (home) startDeliveryMap(address, renderTotals);
-    }
-    if (t.name === 'entrega') renderTotals();
+    if (t.name === 'entrega') syncEntrega();
     if (t.classList.contains('is-invalid') && t.checkValidity()) t.classList.remove('is-invalid');
   });
+  // el navegador puede restaurar "A domicilio" al regresar a la página: sincroniza el mapa
+  syncEntrega();
+  addEventListener('pageshow', syncEntrega);
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     errEl.textContent = '';
     const cart = getCart();
     if (!cart.length) {
-      errEl.textContent = 'Tu pedido está vacío. Arma una caja primero 🍪';
-      document.querySelector('#caja')?.scrollIntoView({ behavior: 'smooth' });
+      goto('caja');
       return;
     }
-    const invalid = [...form.querySelectorAll<HTMLInputElement>('input, textarea')].filter((el) => !el.checkValidity());
-    invalid.forEach((el) => el.classList.add('is-invalid'));
-    if (invalid.length) {
-      errEl.textContent = 'Revisa los campos marcados.';
-      invalid[0].focus();
+    // si algo del paso 2 está mal, regresa ahí y lo señala
+    if (validateDetails()) {
+      goto('entrega');
       return;
-    }
-    if (form.querySelector<HTMLInputElement>('[name="entrega"]:checked')?.value === 'A domicilio') {
-      const d = getDelivery();
-      if (!d.hasPin || !d.zone) {
-        errEl.textContent = d.hasPin
-          ? 'Esa ubicación está fuera de nuestra zona de entrega. Elige pick-up o escríbenos por WhatsApp.'
-          : 'Marca en el mapa dónde te entregamos.';
-        address.querySelector('[data-map]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        return;
-      }
     }
 
     const data = new FormData(form);
@@ -279,13 +287,17 @@ export function initOrder() {
   // solo en desarrollo: permite ver el ticket sin enviar un pedido
   if (import.meta.env.DEV) (window as any).__ticket = (t: Parameters<typeof showTicket>[1]) => showTicket(done, t);
 
-  // cerrar el ticket: botón, tecla Esc o clic fuera del ticket
-  document.querySelector('[data-done-close]')?.addEventListener('click', () => hideTicket(done));
+  // cerrar el ticket (botón, Esc o clic fuera) y volver al inicio del pedido
+  const closeTicket = () => {
+    hideTicket(done);
+    goto('caja');
+  };
+  document.querySelector('[data-done-close]')?.addEventListener('click', closeTicket);
   done.addEventListener('click', (e) => {
-    if (!(e.target as Element).closest('.done__stage')) hideTicket(done);
+    if (!(e.target as Element).closest('.done__stage')) closeTicket();
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !done.hidden) hideTicket(done);
+    if (e.key === 'Escape' && !done.hidden) closeTicket();
   });
   // mantener el foco dentro del ticket mientras está abierto
   done.addEventListener('keydown', (e) => {
@@ -301,4 +313,6 @@ export function initOrder() {
       firstEl.focus();
     }
   });
+
+  return { validateDetails, form };
 }

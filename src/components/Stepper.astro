@@ -1,0 +1,120 @@
+---
+/** Indicador de pasos del pedido. Cada paso es un botón para regresar a él. */
+const steps = [
+  { id: 'caja', label: 'Tu caja' },
+  { id: 'entrega', label: 'Entrega' },
+  { id: 'confirmar', label: 'Confirmar' },
+];
+---
+
+<nav class="stepper" aria-label="Pasos del pedido">
+  <ol class="stepper__list wrap">
+    {steps.map((s, i) => (
+      <li class="stepper__item" data-stepper={s.id}>
+        <button type="button" class="stepper__btn" data-goto={s.id}>
+          <span class="stepper__n">{i + 1}</span>
+          <span class="stepper__label">{s.label}</span>
+        </button>
+      </li>
+    ))}
+  </ol>
+</nav>
+
+<style>
+  .stepper {
+    position: sticky;
+    top: 76px;
+    z-index: 40;
+    padding-block: 10px;
+    background: color-mix(in srgb, var(--cream) 90%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(59, 36, 24, 0.08);
+  }
+  .stepper__list {
+    list-style: none;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    counter-reset: step;
+  }
+  .stepper__item {
+    position: relative;
+  }
+  /* línea de progreso entre pasos */
+  .stepper__item + .stepper__item::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    right: calc(100% - 4px);
+    width: 12px;
+    height: 2px;
+    background: rgba(59, 36, 24, 0.15);
+  }
+  .stepper__btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--cocoa-soft);
+    font-weight: 700;
+    font-size: 0.92rem;
+    transition: background 0.25s, color 0.25s;
+  }
+  .stepper__btn:hover {
+    background: rgba(59, 36, 24, 0.05);
+  }
+  .stepper__n {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    flex: none;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 2px currentColor;
+    font-size: 0.8rem;
+    transition: background 0.25s, color 0.25s, box-shadow 0.25s;
+  }
+  /* paso actual */
+  .stepper__item[aria-current='step'] .stepper__btn {
+    background: var(--cocoa);
+    color: var(--cream);
+  }
+  .stepper__item[aria-current='step'] .stepper__n {
+    background: var(--pink);
+    box-shadow: none;
+    color: #fff;
+  }
+  /* pasos terminados */
+  .stepper__item.is-done .stepper__btn {
+    color: var(--cocoa);
+  }
+  .stepper__item.is-done .stepper__n {
+    background: var(--gold);
+    box-shadow: none;
+    color: #fff;
+    font-size: 0;
+  }
+  .stepper__item.is-done .stepper__n::after {
+    content: '✓';
+    font-size: 0.8rem;
+  }
+  @media (max-width: 560px) {
+    .stepper {
+      top: 68px;
+    }
+    .stepper__btn {
+      flex-direction: column;
+      gap: 3px;
+      padding: 6px 4px;
+      border-radius: 14px;
+      font-size: 0.74rem;
+    }
+  }
+</style>

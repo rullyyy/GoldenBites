@@ -1,0 +1,48 @@
+---
+/** Cierre de la página de inicio: lleva al flujo de pedido. */
+import { boxes } from '../data/menu';
+---
+
+<section class="cta" id="pedir">
+  <div class="wrap cta__inner" data-reveal>
+    <span class="eyebrow">Golden Boxes</span>
+    <h2 class="display">¿Se te antojó? <em>Arma tu caja.</em></h2>
+    <p>
+      {boxes.map((b) => b.name).join(', ')} o galletas sueltas. Elige tus sabores, dinos cuándo y dónde, y listo:
+      tres pasos y te confirmamos.
+    </p>
+    <a href="/pedido" class="btn btn--pink cta__btn">Empezar mi pedido →</a>
+  </div>
+</section>
+
+<style>
+  .cta {
+    padding-block: clamp(70px, 10vw, 120px);
+    background: var(--cocoa);
+    color: var(--cream);
+    text-align: center;
+  }
+  .cta__inner {
+    max-width: 720px;
+  }
+  .cta .eyebrow {
+    color: var(--blush);
+  }
+  .cta h2 {
+    margin: 12px 0 16px;
+    font-size: clamp(2.6rem, 6.4vw, 4.4rem);
+  }
+  .cta h2 em {
+    color: var(--pink);
+  }
+  .cta p {
+    margin: 0 auto 30px;
+    max-width: 34em;
+    color: color-mix(in srgb, var(--cream) 78%, transparent);
+    font-size: 1.08rem;
+  }
+  .cta__btn {
+    font-size: 1.1rem;
+    padding: 1.05em 2em;
+  }
+</style>

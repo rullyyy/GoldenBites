@@ -9,110 +9,137 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
 ---
 
 <section class="order" id="pedido">
-  <div class="wrap order__grid">
-    <div class="order__cart">
-      <span class="eyebrow">Tu pedido</span>
-      <h2 class="display">Casi <em>listo</em></h2>
+  <form class="order__form wrap" data-order-form novalidate>
+    <!-- Paso 2: entrega y datos -->
+    <div class="step" data-step="entrega" hidden>
+      <header class="step__head">
+        <span class="eyebrow">Paso 2 de 3</span>
+        <h2 class="display" tabindex="-1">¿Para <em>quién</em> y cuándo?</h2>
+      </header>
 
-      <ul class="cart" data-cart role="list"></ul>
-      <div class="cart__empty" data-cart-empty>
-        <p class="hand">Aquí aparecerán tus cajas.</p>
-        <a href="#caja" class="btn btn--gold">Armar una caja</a>
-      </div>
-      <div class="cart__total" data-cart-total hidden>
-        <span class="cart__line">Galletas</span><span class="cart__line" data-cart-sub>$0</span>
-        <span class="cart__line">Envío</span><span class="cart__line" data-cart-ship>Pick-up · $0</span>
-        <span class="cart__grand">Total</span>
-        <strong class="display" data-cart-sum>$0</strong>
-        <div class="freebar" data-freebar>
-          <div class="freebar__track"><i data-freebar-fill></i></div>
-          <small data-freebar-msg></small>
+      <div class="form">
+        <div class="form__row">
+          <label class="field">
+            <span>Nombre</span>
+            <input name="nombre" autocomplete="name" required placeholder="¿A nombre de quién?" />
+          </label>
+          <label class="field">
+            <span>Teléfono / WhatsApp</span>
+            <input name="telefono" type="tel" autocomplete="tel" inputmode="tel" required placeholder="662 000 0000" pattern={'[0-9 +\\(\\)\\-]{10,}'} />
+          </label>
         </div>
+        <label class="field">
+          <span>Correo <small>(para enviarte la confirmación)</small></span>
+          <input name="email" type="email" autocomplete="email" required placeholder="tucorreo@ejemplo.com" />
+        </label>
+
+        <fieldset class="seg">
+          <legend>¿Cómo lo quieres?</legend>
+          <label><input type="radio" name="entrega" value="Pick-up" checked /><span>🛍️ Paso por él</span></label>
+          <label><input type="radio" name="entrega" value="A domicilio" /><span>🛵 A domicilio</span></label>
+        </fieldset>
+
+        <div class="ship" data-address hidden>
+          <div class="ship__head">
+            <span class="ship__title">¿Dónde te lo llevamos?</span>
+            <button type="button" class="ship__locate" data-locate>📍 Usar mi ubicación</button>
+          </div>
+          <div class="field addr">
+            <label for="direccion">Dirección y referencias</label>
+            <input
+              id="direccion"
+              name="direccion"
+              autocomplete="off"
+              placeholder="Escribe tu calle, número y colonia"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded="false"
+              aria-controls="addr-list"
+            />
+            <ul class="addr__list" id="addr-list" role="listbox" data-addr-list hidden></ul>
+          </div>
+          <div class="ship__map" data-map role="application" aria-label="Mapa para marcar tu ubicación de entrega"></div>
+          <p class="ship__zone" data-zone-msg aria-live="polite">Escribe tu dirección, toca el mapa o usa tu ubicación.</p>
+          <p class="ship__legend">
+            <i></i> Hasta {inside.maxKm} km: ${inside.price} · <i class="far"></i> hasta {outside.maxKm} km: ${outside.price} · Gratis desde ${shipping.freeFrom}
+          </p>
+          <input type="hidden" name="lat" />
+          <input type="hidden" name="lng" />
+        </div>
+
+        <div class="form__row">
+          <label class="field">
+            <span>Fecha deseada</span>
+            <input name="fecha" type="date" required min={minDate} />
+          </label>
+          <label class="field">
+            <span>Hora aprox. <small>(opcional)</small></span>
+            <input name="hora" type="time" />
+          </label>
+        </div>
+
+        <fieldset class="seg">
+          <legend>Pago</legend>
+          <label><input type="radio" name="pago" value="Transferencia" checked /><span>Transferencia</span></label>
+          <label><input type="radio" name="pago" value="Efectivo" /><span>Efectivo</span></label>
+        </fieldset>
+
+        <label class="field">
+          <span>Notas <small>(opcional)</small></span>
+          <textarea name="notas" rows="3" placeholder="¿Es para regalo? ¿Algún mensaje especial?"></textarea>
+        </label>
+        <p class="form__error" data-step-error role="alert"></p>
       </div>
     </div>
 
-    <form class="form" data-order-form novalidate>
-      <div class="form__row">
-        <label class="field">
-          <span>Nombre</span>
-          <input name="nombre" autocomplete="name" required placeholder="¿A nombre de quién?" />
-        </label>
-        <label class="field">
-          <span>Teléfono / WhatsApp</span>
-          <input name="telefono" type="tel" autocomplete="tel" inputmode="tel" required placeholder="662 000 0000" pattern="[0-9 +()-]{10,}" />
-        </label>
-      </div>
-      <label class="field">
-        <span>Correo <small>(para enviarte la confirmación)</small></span>
-        <input name="email" type="email" autocomplete="email" required placeholder="tucorreo@ejemplo.com" />
-      </label>
+    <!-- Paso 3: revisar y enviar -->
+    <div class="step" data-step="confirmar" hidden>
+      <header class="step__head">
+        <span class="eyebrow">Paso 3 de 3</span>
+        <h2 class="display" tabindex="-1">Revisa tu <em>pedido</em></h2>
+      </header>
 
-      <fieldset class="seg">
-        <legend>¿Cómo lo quieres?</legend>
-        <label><input type="radio" name="entrega" value="Pick-up" checked /><span>🛍️ Paso por él</span></label>
-        <label><input type="radio" name="entrega" value="A domicilio" /><span>🛵 A domicilio</span></label>
-      </fieldset>
-
-      <div class="ship" data-address hidden>
-        <div class="ship__head">
-          <span class="ship__title">¿Dónde te lo llevamos?</span>
-          <button type="button" class="ship__locate" data-locate>📍 Usar mi ubicación</button>
+      <div class="review">
+        <div class="review__card">
+          <div class="review__title">
+            <h3>Tus galletas</h3>
+            <button type="button" class="review__edit" data-goto="caja">Editar</button>
+          </div>
+          <ul class="cart" data-cart role="list"></ul>
+          <div class="cart__empty" data-cart-empty>
+            <p class="hand">Aún no hay cajas en tu pedido.</p>
+            <button type="button" class="btn btn--gold" data-goto="caja">Armar una caja</button>
+          </div>
+          <div class="cart__total" data-cart-total hidden>
+            <span class="cart__line">Galletas</span><span class="cart__line" data-cart-sub>$0</span>
+            <span class="cart__line">Envío</span><span class="cart__line" data-cart-ship>Pick-up · $0</span>
+            <span class="cart__grand">Total</span>
+            <strong class="display" data-cart-sum>$0</strong>
+            <div class="freebar" data-freebar>
+              <div class="freebar__track"><i data-freebar-fill></i></div>
+              <small data-freebar-msg></small>
+            </div>
+          </div>
         </div>
-        <div class="field addr">
-          <label for="direccion">Dirección y referencias</label>
-          <input
-            id="direccion"
-            name="direccion"
-            autocomplete="off"
-            placeholder="Escribe tu calle, número y colonia"
-            role="combobox"
-            aria-autocomplete="list"
-            aria-expanded="false"
-            aria-controls="addr-list"
-          />
-          <ul class="addr__list" id="addr-list" role="listbox" data-addr-list hidden></ul>
+
+        <div class="review__card">
+          <div class="review__title">
+            <h3>Entrega y datos</h3>
+            <button type="button" class="review__edit" data-goto="entrega">Editar</button>
+          </div>
+          <dl class="review__list" data-review></dl>
+
+          <input type="checkbox" name="botcheck" class="sr-only" tabindex="-1" autocomplete="off" />
+          <div class="form__captcha" data-turnstile></div>
+          <p class="form__note">
+            Preparamos tu pedido en <b>1 a 3 días</b> según el tamaño. Te confirmamos por correo o WhatsApp.
+          </p>
+          <button type="submit" class="btn btn--pink form__submit" data-submit>Enviar pedido</button>
+          <p class="form__error" data-error role="alert"></p>
         </div>
-        <div class="ship__map" data-map role="application" aria-label="Mapa para marcar tu ubicación de entrega"></div>
-        <p class="ship__zone" data-zone-msg aria-live="polite">Escribe tu dirección, toca el mapa o usa tu ubicación.</p>
-        <p class="ship__legend">
-          <i></i> Hasta {inside.maxKm} km: ${inside.price} · <i class="far"></i> hasta {outside.maxKm} km: ${outside.price} · Gratis desde ${shipping.freeFrom}
-        </p>
-        <input type="hidden" name="lat" />
-        <input type="hidden" name="lng" />
       </div>
-
-      <div class="form__row">
-        <label class="field">
-          <span>Fecha deseada</span>
-          <input name="fecha" type="date" required min={minDate} />
-        </label>
-        <label class="field">
-          <span>Hora aprox.</span>
-          <input name="hora" type="time" />
-        </label>
-      </div>
-
-      <fieldset class="seg">
-        <legend>Pago</legend>
-        <label><input type="radio" name="pago" value="Transferencia" checked /><span>Transferencia</span></label>
-        <label><input type="radio" name="pago" value="Efectivo" /><span>Efectivo</span></label>
-      </fieldset>
-
-      <label class="field">
-        <span>Notas <small>(opcional)</small></span>
-        <textarea name="notas" rows="3" placeholder="¿Es para regalo? ¿Algún mensaje especial?"></textarea>
-      </label>
-
-      <input type="checkbox" name="botcheck" class="sr-only" tabindex="-1" autocomplete="off" />
-      <div class="form__captcha" data-turnstile></div>
-
-      <p class="form__note">
-        Preparamos tu pedido en <b>1 a 3 días</b> según el tamaño. Recibimos pedidos 24/7 y te confirmamos por correo o WhatsApp.
-      </p>
-      <button type="submit" class="btn btn--pink form__submit" data-submit>Enviar pedido</button>
-      <p class="form__error" data-error role="alert"></p>
-    </form>
-  </div>
+    </div>
+  </form>
 
   <div class="done" data-done hidden role="dialog" aria-modal="true" aria-labelledby="ticket-title">
     <div class="done__scroll" data-done-scroll>
@@ -184,23 +211,92 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
 
 <style>
   .order {
-    padding-block: clamp(80px, 11vw, 140px);
-    background: var(--blush-soft);
     position: relative;
   }
-  .order__grid {
+  /* sin pasos visibles (p. ej. en el paso 1) la sección no ocupa espacio */
+  .order:not(:has(.step:not([hidden]))) {
+    display: contents;
+  }
+  .step {
+    padding-block: 28px 40px;
+  }
+  .step__head {
+    margin-bottom: 24px;
+  }
+  .step__head h2 {
+    margin: 8px 0 0;
+    font-size: clamp(2.4rem, 6vw, 3.6rem);
+    color: var(--cocoa);
+    outline: none;
+  }
+  .step__head h2 em {
+    color: var(--pink);
+  }
+  .step[data-step='entrega'] .form {
+    max-width: 720px;
+  }
+
+  /* paso 3: resumen */
+  .review {
     display: grid;
-    grid-template-columns: 1fr 1.1fr;
-    gap: clamp(28px, 5vw, 70px);
+    grid-template-columns: 1fr 1fr;
+    gap: 22px;
     align-items: start;
   }
-  .order h2 {
-    margin: 10px 0 26px;
-    font-size: clamp(3rem, 7vw, 5rem);
-    color: var(--cocoa);
+  .review__card {
+    display: grid;
+    gap: 14px;
+    padding: clamp(18px, 3vw, 28px);
+    border-radius: 28px;
+    background: var(--paper);
+    box-shadow: 0 24px 50px -36px rgba(59, 36, 24, 0.5);
   }
-  .order h2 em {
-    color: var(--pink);
+  .review__title {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .review__title h3 {
+    margin: 0;
+    font-size: 1.15rem;
+  }
+  .review__edit {
+    padding: 4px 2px;
+    border: 0;
+    background: none;
+    color: var(--pink-deep);
+    font-weight: 700;
+    font-size: 0.9rem;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .review__list {
+    margin: 0;
+    display: grid;
+    gap: 10px;
+  }
+  .review__list :global(div) {
+    display: grid;
+    grid-template-columns: 96px 1fr;
+    gap: 12px;
+  }
+  .review__list :global(dt) {
+    color: var(--cocoa-soft);
+    font-size: 0.88rem;
+  }
+  .review__list :global(dd) {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .review .cart__total {
+    margin-top: 0;
+  }
+  @media (max-width: 860px) {
+    .review {
+      grid-template-columns: 1fr;
+    }
   }
 
   .cart {
@@ -855,9 +951,6 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
   }
 
   @media (max-width: 900px) {
-    .order__grid {
-      grid-template-columns: 1fr;
-    }
   }
   @media (max-width: 520px) {
     .form__row {
@@ -866,7 +959,3 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
   }
 </style>
 
-<script>
-  import { initOrder } from '../scripts/order';
-  initOrder();
-</script>
