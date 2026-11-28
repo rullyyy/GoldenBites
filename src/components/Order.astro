@@ -1,5 +1,5 @@
 ---
-import { shipping } from '../data/menu';
+import { business, shipping } from '../data/menu';
 import Logo from './Logo.astro';
 import GB from './GB.astro';
 const [inside, outside] = shipping.zones;
@@ -154,6 +154,7 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
           <article class="ticket" data-ticket>
             <header class="ticket__head">
               <Logo width="130px" />
+              <p class="ticket__meta">Hermosillo, Sonora · @{business.instagram}</p>
             </header>
 
             <div class="ticket__hero">
@@ -181,6 +182,8 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
               <div><dt>Pago</dt><dd data-t-pay></dd></div>
             </dl>
 
+
+            <p class="ticket__note hand">Te escribimos muy pronto para confirmar 💛</p>
 
             <div class="ticket__barcode" data-t-barcode aria-hidden="true"></div>
             <p class="ticket__code" data-t-code></p>
@@ -681,6 +684,9 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
     display: flex;
     flex-direction: column;
     align-items: center;
+    transition:
+      transform 0.3s var(--ease-out),
+      margin-bottom 0.3s var(--ease-out);
   }
 
   /* la "impresora" de la que sale el ticket */
@@ -817,18 +823,74 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
     margin: 0;
     padding: 0;
     display: grid;
-    gap: 10px;
+    gap: 2px;
   }
+  /* cada caja: una línea que se despliega para ver sus galletas */
   .ticket__items :global(.ti__head) {
     display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 10px;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    margin: 0 -6px;
+    padding: 5px 6px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: inherit;
+    font: inherit;
     font-weight: 800;
+    text-align: left;
+    cursor: pointer;
+    box-sizing: content-box;
+    transition: background 0.2s;
   }
-  .ticket__items :global(.ti__head small) {
+  .ticket__items :global(.ti__head:hover) {
+    background: var(--blush-soft);
+  }
+  .ticket__items :global(.ti__name) {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .ticket__items :global(.ti__name small) {
     font-weight: 500;
     color: var(--cocoa-soft);
+  }
+  .ticket__items :global(.ti__thumbs) {
+    display: flex;
+    flex: none;
+    transition: opacity 0.2s;
+  }
+  .ticket__items :global(.ti__thumbs img) {
+    width: 20px;
+    height: 20px;
+    margin-left: -7px;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.2));
+  }
+  .ticket__items :global(.ti__head[aria-expanded='true'] .ti__thumbs) {
+    opacity: 0;
+  }
+  .ticket__items :global(.ti__price) {
+    flex: none;
+  }
+  .ticket__items :global(.ti__chev) {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    fill: none;
+    stroke: var(--cocoa-soft);
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform 0.3s var(--ease-out);
+  }
+  .ticket__items :global(.ti__head[aria-expanded='true'] .ti__chev) {
+    transform: rotate(180deg);
+  }
+  .ticket__items :global(.ti__body) {
+    overflow: hidden;
   }
   .ticket__items :global(.ti__lines) {
     list-style: none;
@@ -908,7 +970,6 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
     color: var(--pink-deep);
   }
   .ticket__barcode {
-    margin-top: 22px !important;
     height: 38px;
     margin: 0 92px 0 2px;
   }

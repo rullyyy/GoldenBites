@@ -67,9 +67,57 @@ function itemsHtml(items: CartItem[]) {
           return `<li class="ti__line"><img src="${c.img.replace('.webp', '-sm.webp')}" alt="">${n}× ${esc(c.name)}<span class="ti__dots"></span>${money(c.price * n)}</li>`;
         })
         .join('');
-      return `<li><div class="ti__head"><span>${esc(itemTitle(it))} <small>· ${it.cookies.length} galleta${it.cookies.length === 1 ? '' : 's'}</small></span><span>${money(priceOf(it.cookies))}</span></div><ul class="ti__lines" role="list">${lines}</ul></li>`;
+      // fotitos encimadas para la vista cerrada
+      const thumbs = [...counts.keys()]
+        .slice(0, 5)
+        .map((id) => `<img src="${cookieById(id).img.replace('.webp', '-sm.webp')}" alt="">`)
+        .join('');
+      const n = it.cookies.length;
+      const listId = `ti-${Math.random().toString(36).slice(2, 8)}`;
+      return `<li class="ti">
+        <button type="button" class="ti__head" aria-expanded="false" aria-controls="${listId}">
+          <span class="ti__name">${esc(itemTitle(it))} <small>· ${n} galleta${n === 1 ? '' : 's'}</small></span>
+          <span class="ti__thumbs" aria-hidden="true">${thumbs}</span>
+          <span class="ti__price">${money(priceOf(it.cookies))}</span>
+          <svg class="ti__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div class="ti__body" id="${listId}" hidden><ul class="ti__lines" role="list">${lines}</ul></div>
+      </li>`;
     })
     .join('');
+}
+
+/** Abre o cierra el desglose de una caja y vuelve a ajustar el ticket a la pantalla. */
+function toggleItem(root: HTMLElement, btn: HTMLButtonElement) {
+  const body = document.getElementById(btn.getAttribute('aria-controls')!)!;
+  const open = btn.getAttribute('aria-expanded') !== 'true';
+  btn.setAttribute('aria-expanded', String(open));
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (open) {
+    body.hidden = false;
+    if (reduce) fitTicket(root);
+    else
+      gsap.fromTo(
+        body,
+        { height: 0, opacity: 0 },
+        { height: 'auto', opacity: 1, duration: 0.3, ease: 'power2.out', clearProps: 'height', onComplete: () => fitTicket(root) },
+      );
+  } else if (reduce) {
+    body.hidden = true;
+    fitTicket(root);
+  } else {
+    gsap.to(body, {
+      height: 0,
+      opacity: 0,
+      duration: 0.25,
+      ease: 'power2.in',
+      onComplete: () => {
+        body.hidden = true;
+        gsap.set(body, { clearProps: 'height,opacity' });
+        fitTicket(root);
+      },
+    });
+  }
 }
 
 let lastFocus: HTMLElement | null = null;
@@ -89,13 +137,19 @@ export function showTicket(root: HTMLElement, t: TicketData) {
   $(root, '[data-t-name]').textContent = first;
   $(root, '[data-t-folio]').textContent = t.folio;
   $(root, '[data-t-created]').textContent = created;
-  $(root, '[data-t-items]').innerHTML = itemsHtml(t.items);
+  const itemsEl = $(root, '[data-t-items]');
+  itemsEl.innerHTML = itemsHtml(t.items);
+  if (!itemsEl.dataset.bound) {
+    itemsEl.dataset.bound = '1';
+    itemsEl.addEventListener('click', (e) => {
+      const btn = (e.target as Element).closest<HTMLButtonElement>('.ti__head');
+      if (btn) toggleItem(root, btn);
+    });
+  }
   $(root, '[data-t-sub]').textContent = money(t.subtotal);
   $(root, '[data-t-ship]').textContent = t.ship ? money(t.ship) : t.shipLabel;
   $(root, '[data-t-total]').textContent = money(t.subtotal + t.ship);
-  $(root, '[data-t-delivery]').textContent = home ? `A domicilio · ${t.direccion}` : 'Pick-up';
-  // en pick-up el desglose repite el total: solo se muestra cuando hay envío
-  root.querySelectorAll<HTMLElement>('[data-t-breakdown]').forEach((el) => (el.hidden = !home));
+  $(root, '[data-t-delivery]').textContent = home ? `A domicilio · ${t.direccion}` : 'Pasas por él (te mandamos la ubicación)';
   $(root, '[data-t-when]').textContent = whenText(t.fecha, t.hora);
   $(root, '[data-t-pay]').textContent = t.pago;
   $(root, '[data-t-barcode]').innerHTML = barcode(t.folio);
@@ -151,17 +205,13 @@ let fitBound = false;
 function fitTicket(root: HTMLElement) {
   const stage = $(root, '.done__stage');
   const scroller = $(root, '[data-done-scroll]');
-  stage.style.transform = '';
-  stage.style.marginBottom = '';
   const cs = getComputedStyle(scroller);
-  const avail = scroller.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const avail = scroller.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 4; // holgura por redondeo
   const h = stage.offsetHeight;
   const scale = Math.max(MIN_SCALE, Math.min(1, avail / h));
-  if (scale < 1) {
-    stage.style.transformOrigin = 'top center';
-    stage.style.transform = `scale(${scale})`;
-    stage.style.marginBottom = `${-h * (1 - scale)}px`; // quita el hueco que deja la escala
-  }
+  stage.style.transformOrigin = 'top center';
+  stage.style.transform = scale < 1 ? `scale(${scale})` : '';
+  stage.style.marginBottom = scale < 1 ? `${-h * (1 - scale)}px` : ''; // quita el hueco que deja la escala
 }
 
 export function hideTicket(root: HTMLElement) {
