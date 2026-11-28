@@ -14,6 +14,9 @@ import { boxes, business, cookies } from '../../src/data/menu';
 import { zoneFor } from '../../src/data/delivery';
 import { customerEmail, ownerEmail, type Order } from '../_lib/emails';
 import { mailProvider, sendMails, type MailEnv } from '../_lib/mailer';
+import { base64Utf8 } from '../_lib/calendar';
+
+const icsFile = (ics: string) => [{ filename: 'pedido.ics', content: base64Utf8(ics), mimeType: 'text/calendar' }];
 
 interface Env extends MailEnv {
   TURNSTILE_SECRET?: string;
@@ -137,6 +140,7 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
         subject: owner.subject,
         html: owner.html,
         text: owner.text,
+        attachments: icsFile(owner.ics),
       },
       {
         to: { name: order.customer.nombre, email: order.customer.email },
@@ -144,6 +148,7 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
         subject: client.subject,
         html: client.html,
         text: client.text,
+        attachments: icsFile(client.ics),
       },
     ]);
     // lo que importa es que el pedido te llegue a ti; si solo falla la confirmación, el pedido sigue válido

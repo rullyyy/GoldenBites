@@ -4,7 +4,7 @@ import { credits } from '../data/menu';
 export function GET() {
   const body = `/* TEAM */
 Diseño y desarrollo: ${credits.name}
-Perfil: ${credits.url}
+LinkedIn: ${credits.url}
 Desde: Hermosillo, Sonora, México
 
 /* SITE */

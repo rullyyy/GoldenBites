@@ -68,5 +68,5 @@ export const business = {
 /** Firma de quien hizo el sitio: aparece en el pie de página, en <meta name="author"> y en /humans.txt. */
 export const credits = {
   name: 'Raúl Luna',
-  url: 'https://github.com/rullyyy',
+  url: 'https://www.linkedin.com/in/raullunabringas',
 };

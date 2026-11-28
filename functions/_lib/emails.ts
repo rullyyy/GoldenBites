@@ -3,6 +3,7 @@
  * Escritas con tablas y estilos en línea porque así las entienden Gmail, Outlook y Apple Mail.
  */
 import { boxes, business, cookies, shipping, shippingCost } from '../../src/data/menu';
+import { googleCalendarUrl, toIcs, type CalEvent } from './calendar';
 
 export type Order = {
   folio: string;
@@ -157,12 +158,61 @@ function button(href: string, label: string, bg: string, fg = '#ffffff') {
   return `<a href="${href}" style="display:inline-block;margin:0 8px 8px 0;padding:12px 20px;border-radius:999px;background:${bg};color:${fg};font:700 14px ${SANS};text-decoration:none;">${label}</a>`;
 }
 
+/* ------------------------------------------------------------- calendario -- */
+
+const itemsLine = (o: Order) =>
+  o.items.map((it) => `${title(it)}: ${grouped(it.cookies).map(({ c, n }) => `${n}× ${c.name}`).join(', ')}`).join('\n');
+
+function ownerEvent(o: Order): CalEvent {
+  const c = o.customer;
+  const home = c.entrega === 'A domicilio';
+  return {
+    uid: `${o.folio}-negocio@goldenbites.pages.dev`,
+    title: `🍪 ${home ? 'Entregar' : 'Pick-up'} ${o.folio} · ${c.nombre}`,
+    date: c.fecha,
+    time: c.hora,
+    description: [
+      itemsLine(o),
+      `Total: ${money(total(o))} (${c.pago})`,
+      `Cliente: ${c.nombre} · ${c.telefono}`,
+      c.notas ? `Notas: ${c.notas}` : '',
+    ].filter(Boolean).join('\n'),
+    location: home ? c.direccion : 'Pick-up',
+    url: mapsUrl(o) ?? undefined,
+  };
+}
+
+function customerEvent(o: Order): CalEvent {
+  const c = o.customer;
+  const home = c.entrega === 'A domicilio';
+  return {
+    uid: `${o.folio}-cliente@goldenbites.pages.dev`,
+    title: `🍪 Tu pedido Golden Bites (${o.folio})`,
+    date: c.fecha,
+    time: c.hora,
+    description: [
+      home ? 'Te lo llevamos a domicilio.' : 'Pasas por él: te enviamos la ubicación por mensaje.',
+      itemsLine(o),
+      `Total: ${money(total(o))}`,
+      `¿Dudas? WhatsApp ${business.phoneDisplay}`,
+    ].join('\n'),
+    location: home ? c.direccion : 'Golden Bites · Hermosillo',
+  };
+}
+
+const calendarRow = (ev: CalEvent) =>
+  `<tr><td style="padding:4px 24px 18px;font:13px/1.5 ${SANS};color:${C.cocoaSoft};">
+    ${button(googleCalendarUrl(ev), '📅 Agregar a Google Calendar', C.cocoa)}<br>
+    En iPhone o Outlook abre el archivo <b>pedido.ics</b> adjunto para agregarlo a tu calendario.
+  </td></tr>`;
+
 /* --------------------------------------------------------------- emails --- */
 
 export function ownerEmail(o: Order, origin: string) {
   const c = o.customer;
   const phone = c.telefono.replace(/\D/g, '').slice(-10);
   const waText = encodeURIComponent(`¡Hola ${c.nombre}! Te escribimos de Golden Bites por tu pedido ${o.folio} 🍪`);
+  const event = ownerEvent(o);
   const body = `
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
       <tr><td style="padding:28px 24px 8px;background:${C.cocoa};">
@@ -176,6 +226,7 @@ export function ownerEmail(o: Order, origin: string) {
         ${button(`mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent(`Tu pedido ${o.folio} · Golden Bites`)}`, 'Responder por correo', C.blush, C.cocoa)}
         ${mapsUrl(o) ? button(mapsUrl(o)!, '📍 Abrir en Google Maps', C.gold) : ''}
       </td></tr>
+      ${calendarRow(event)}
       <tr><td style="padding:8px 24px 18px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
           ${row('Entrega', `<b>${c.entrega}</b>${c.entrega === 'A domicilio' ? ` · ${esc(zoneName(o))}<br>${esc(c.direccion)}` : ''}`)}
@@ -207,12 +258,14 @@ export function ownerEmail(o: Order, origin: string) {
     subject: `🍪 Pedido ${o.folio} · ${c.nombre} · ${money(total(o))}`,
     html: shell(origin, `${c.nombre} pidió ${count(o)} galletas para ${when(o)}`, body),
     text,
+    ics: toIcs(event),
   };
 }
 
 export function customerEmail(o: Order, origin: string) {
   const c = o.customer;
   const first = c.nombre.split(/\s+/)[0];
+  const event = customerEvent(o);
   const body = `
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
       <tr><td style="padding:30px 24px 22px;background:${C.blush};">
@@ -230,6 +283,7 @@ export function customerEmail(o: Order, origin: string) {
           ${row('Pago', c.pago)}
         </table>
       </td></tr>
+      ${calendarRow(event)}
     </table>
     ${itemsTable(o, origin)}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
@@ -253,5 +307,6 @@ export function customerEmail(o: Order, origin: string) {
     subject: `Recibimos tu pedido ${o.folio} 🍪 Golden Bites`,
     html: shell(origin, `Tu pedido ${o.folio} está en camino al horno`, body),
     text,
+    ics: toIcs(event),
   };
 }

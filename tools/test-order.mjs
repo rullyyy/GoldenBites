@@ -118,6 +118,33 @@ writeFileSync('tools/out/owner-envio.html', near.body.owner.html);
   check(sent[1]?.body.to[0].email === 'cliente@example.com', 'brevo: confirmación al cliente');
   check(sent.every((s) => s.key === 'test-key' && s.body.sender.email === 'goldenbites.hmo@gmail.com'), 'brevo: clave y remitente correctos');
 
+  // calendario: 5 dic 2026 a las 16:30 en Hermosillo (UTC-7) = 23:30 UTC
+  const icsOf = (s) => Buffer.from(s.body.attachment?.[0]?.content ?? '', 'base64').toString('utf8');
+  const ownerIcs = icsOf(sent[0] ?? { body: {} });
+  const clientIcs = icsOf(sent[1] ?? { body: {} });
+  writeFileSync('tools/out/pedido-negocio.ics', ownerIcs);
+  check(sent.every((s) => s.body.attachment?.[0]?.name === 'pedido.ics'), 'calendario: pedido.ics adjunto en los 2 correos');
+  check(ownerIcs.includes('DTSTART:20261205T233000Z') && ownerIcs.includes('DTEND:20261206T003000Z'), 'calendario: 16:30 Hermosillo → 23:30 UTC, 1 hora');
+  check(/SUMMARY:🍪 Entregar GB-\d{6}-\w{4} · Cliente Prueba/.test(ownerIcs), 'calendario: título del evento para ti');
+  check(clientIcs.includes('SUMMARY:🍪 Tu pedido Golden Bites'), 'calendario: título del evento para el cliente');
+  check(ownerIcs.includes('URL:https://www.google.com/maps/search/'), 'calendario: evento con enlace a Google Maps');
+  check(
+    ownerIcs.split('\r\n').every((l) => Buffer.byteLength(l) <= 75),
+    'calendario: líneas del .ics ≤ 75 bytes (formato estándar)',
+  );
+  check(/dates=20261205T233000Z%2F20261206T003000Z/.test(sent[0]?.body.htmlContent ?? ''), 'calendario: botón de Google Calendar con la fecha correcta');
+
+  sent.length = 0;
+  await onRequestPost({
+    request: new Request('https://goldenbites.pages.dev/api/order', {
+      method: 'POST',
+      body: JSON.stringify({ ...good, customer: { ...customer, hora: '' } }),
+    }),
+    env: brevoEnv,
+  });
+  const allDay = icsOf(sent[0] ?? { body: {} });
+  check(allDay.includes('DTSTART;VALUE=DATE:20261205') && allDay.includes('DTEND;VALUE=DATE:20261206'), 'calendario: sin hora → evento de todo el día');
+
   globalThis.fetch = async (url, init) =>
     String(url).startsWith('https://api.brevo.com/') ? new Response('{"message":"bad"}', { status: 401 }) : realFetch(url, init);
   const bad = await onRequestPost({

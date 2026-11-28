@@ -17,6 +17,8 @@ export type Mail = {
   subject: string;
   html: string;
   text: string;
+  /** adjuntos con contenido en base64 */
+  attachments?: { filename: string; content: string; mimeType: string }[];
 };
 
 export type Sender = { name: string; email: string };
@@ -46,6 +48,7 @@ async function sendBrevo(apiKey: string, from: Sender, m: Mail) {
       subject: m.subject,
       htmlContent: m.html,
       textContent: m.text,
+      ...(m.attachments?.length ? { attachment: m.attachments.map((a) => ({ name: a.filename, content: a.content })) } : {}),
     }),
   });
   if (!res.ok) console.error('brevo send failed', res.status, await res.text().catch(() => ''));
@@ -64,7 +67,7 @@ async function sendGmail(env: MailEnv, from: Sender, mails: Mail[]) {
   const results: boolean[] = [];
   for (const m of mails) {
     try {
-      await mailer.send({ from, to: m.to, reply: m.reply, subject: m.subject, html: m.html, text: m.text });
+      await mailer.send({ from, to: m.to, reply: m.reply, subject: m.subject, html: m.html, text: m.text, attachments: m.attachments });
       results.push(true);
     } catch (e) {
       console.error('gmail send failed', e);
