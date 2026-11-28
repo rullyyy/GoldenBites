@@ -62,5 +62,5 @@ export const business = {
   phoneDisplay: '662 473 7694',
   email: 'goldenbites.hmo@gmail.com',
   /** Site Key pública de Cloudflare Turnstile (la Secret Key va en el panel de Cloudflare). */
-  turnstileSiteKey: '',
+  turnstileSiteKey: '0x4AAAAAAGW_0sdW2ye5FJ0g',
 };
