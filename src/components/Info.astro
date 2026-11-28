@@ -1,5 +1,6 @@
 ---
 import GB from './GB.astro';
+import Logo from './Logo.astro';
 import { shipping } from '../data/menu';
 
 const [inside, outside] = shipping.zones;
@@ -19,6 +20,8 @@ const facts = [
 <section class="info" id="entregas">
   <div class="wrap">
     <header class="info__head" data-reveal>
+      <!-- solo en celular: presentación de la marca (en computadora el logo ya está en la portada) -->
+      <div class="info__logo"><Logo width="min(230px, 62vw)" /></div>
       <span class="eyebrow">Así de fácil</span>
       <h2 class="display">De nuestro horno <em>a tus manos</em></h2>
     </header>
@@ -50,6 +53,16 @@ const facts = [
 <style>
   .info {
     padding-block: clamp(90px, 12vw, 150px);
+  }
+  .info__logo {
+    display: none;
+  }
+  @media (max-width: 900px) {
+    .info__logo {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 28px;
+    }
   }
   .info__head {
     text-align: center;

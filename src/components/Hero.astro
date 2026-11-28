@@ -325,12 +325,9 @@ const crumbLayout = crumbs.slice(0, 5 + ringAngles.length).map((c, i) => {
       order: -1;
       max-width: 400px;
     }
-    /* celular: el logo va después de la galleta, como firma del título, sin robarle protagonismo */
+    /* celular: el logo se presenta más abajo, arriba de "Así de fácil" */
     .hero__logo {
-      margin: 0 0 10px -4px;
-    }
-    .hero__logo :global(.logo) {
-      width: min(190px, 52vw) !important;
+      display: none;
     }
   }
 </style>
