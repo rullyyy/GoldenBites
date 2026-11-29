@@ -2,7 +2,6 @@
 import { business, shipping } from '../data/menu';
 import Logo from './Logo.astro';
 import GB from './GB.astro';
-const [inside, outside] = shipping.zones;
 const today = new Date();
 const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice(0, 10);
 ---
@@ -43,25 +42,36 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
             <span class="ship__title">¿Dónde te lo llevamos?</span>
             <button type="button" class="ship__locate" data-locate>📍 Usar mi ubicación</button>
           </div>
-          <div class="field addr">
-            <label for="direccion">Dirección y referencias</label>
-            <input
-              id="direccion"
-              name="direccion"
-              autocomplete="off"
-              placeholder="Escribe tu calle, número y colonia"
-              role="combobox"
-              aria-autocomplete="list"
-              aria-expanded="false"
-              aria-controls="addr-list"
-            />
-            <ul class="addr__list" id="addr-list" role="listbox" data-addr-list hidden></ul>
+          <div class="addr-grid">
+            <div class="field addr addr--street">
+              <label for="calle">Calle</label>
+              <input
+                id="calle"
+                name="calle"
+                autocomplete="off"
+                placeholder="Busca tu calle"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded="false"
+                aria-controls="addr-list"
+              />
+              <ul class="addr__list" id="addr-list" role="listbox" data-addr-list hidden></ul>
+            </div>
+            <label class="field addr--num">
+              <span>Número</span>
+              <input name="numero" autocomplete="off" placeholder="123" maxlength="15" />
+            </label>
+            <label class="field addr--col">
+              <span>Colonia</span>
+              <input name="colonia" autocomplete="off" placeholder="Tu colonia" maxlength="80" />
+            </label>
+            <label class="field addr--ref">
+              <span>Referencias <small>(opcional)</small></span>
+              <input name="referencias" autocomplete="off" placeholder="Casa blanca, portón café…" maxlength="120" />
+            </label>
           </div>
-          <div class="ship__map" data-map role="application" aria-label="Mapa para marcar tu ubicación de entrega"></div>
-          <p class="ship__zone" data-zone-msg aria-live="polite">Escribe tu dirección, toca el mapa o usa tu ubicación.</p>
-          <p class="ship__legend">
-            <i></i> Hasta {inside.maxKm} km: ${inside.price} · <i class="far"></i> hasta {outside.maxKm} km: ${outside.price} · Gratis desde ${shipping.freeFrom}
-          </p>
+          <p class="ship__zone" data-zone-msg aria-live="polite">Elige tu calle de la lista o usa tu ubicación.</p>
+          <input type="hidden" name="direccion" />
           <input type="hidden" name="lat" />
           <input type="hidden" name="lng" />
         </div>
@@ -445,6 +455,23 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
   .addr {
     position: relative;
   }
+  .addr-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 110px;
+    gap: 12px;
+  }
+  .addr--col,
+  .addr--ref {
+    grid-column: 1 / -1;
+  }
+  @media (min-width: 640px) {
+    .addr-grid {
+      grid-template-columns: minmax(0, 2fr) 110px minmax(0, 1.4fr);
+    }
+    .addr--col {
+      grid-column: auto;
+    }
+  }
   .addr__list {
     position: absolute;
     left: 0;
@@ -480,14 +507,6 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
     color: var(--cocoa-soft);
     font-size: 0.85rem;
   }
-  .ship__map {
-    height: 260px;
-    border-radius: 16px;
-    overflow: hidden;
-    background: #eee9df;
-    box-shadow: inset 0 0 0 2px rgba(59, 36, 24, 0.12);
-    z-index: 0;
-  }
   .ship__zone {
     margin: 0;
     padding: 10px 14px;
@@ -507,34 +526,6 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
   .ship__zone.is-none {
     background: #fde8e8;
     color: #a03030;
-  }
-  .ship__legend {
-    margin: -4px 0 0;
-    font-size: 0.82rem;
-    color: var(--cocoa-soft);
-  }
-  .ship__legend i {
-    display: inline-block;
-    width: 12px;
-    height: 12px;
-    margin-right: 4px;
-    vertical-align: -1px;
-    border-radius: 3px;
-    background: rgba(178, 135, 53, 0.25);
-    box-shadow: inset 0 0 0 2px var(--gold);
-  }
-  .ship__legend i.far {
-    margin-left: 2px;
-    background: rgba(205, 117, 145, 0.12);
-    box-shadow: inset 0 0 0 2px var(--pink);
-  }
-  :global(.gb-pin) {
-    width: 34px;
-    height: 34px;
-    border-radius: 50% 50% 50% 0;
-    background: var(--pink);
-    transform: rotate(-45deg);
-    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3), inset 0 0 0 4px #fff;
   }
 
   .form {

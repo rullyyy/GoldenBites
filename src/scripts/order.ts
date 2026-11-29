@@ -125,7 +125,7 @@ export function initOrder() {
   const address = document.querySelector<HTMLElement>('[data-address]')!;
   const done = document.querySelector<HTMLElement>('[data-done]')!;
 
-  /** Galletas + envío según la zona del pin en el mapa, y la barra de "envío gratis". */
+  /** Galletas + envío según la dirección, y la barra de "envío gratis". */
   function renderTotals() {
     const sub = cartTotal();
     const home = form.querySelector<HTMLInputElement>('[name="entrega"]:checked')?.value === 'A domicilio';
@@ -138,10 +138,10 @@ export function initOrder() {
       : sub >= shipping.freeFrom
         ? 'Gratis 🎉'
         : !hasPin
-          ? 'Marca tu ubicación en el mapa'
+          ? 'Escribe tu dirección'
           : !zone
             ? 'Fuera de cobertura'
-            : `${zone.name} · ${money(ship)}`;
+            : money(ship);
     sumEl.textContent = money(sub + ship);
 
     const left = shipping.freeFrom - sub;
@@ -206,10 +206,10 @@ export function initOrder() {
     if (form.querySelector<HTMLInputElement>('[name="entrega"]:checked')?.value === 'A domicilio') {
       const d = getDelivery();
       if (!d.hasPin || !d.zone) {
-        address.querySelector('[data-map]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        address.querySelector('[name="calle"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return d.hasPin
           ? 'Esa ubicación está fuera de nuestra zona de entrega. Elige pick-up o escríbenos por WhatsApp.'
-          : 'Marca en el mapa dónde te entregamos.';
+          : 'Elige tu calle de la lista o usa tu ubicación.';
       }
     }
     return null;
@@ -220,7 +220,7 @@ export function initOrder() {
   function syncEntrega() {
     const home = form.querySelector<HTMLInputElement>('[name="entrega"]:checked')?.value === 'A domicilio';
     address.hidden = !home;
-    address.querySelector<HTMLInputElement>('[name="direccion"]')!.required = home;
+    for (const n of ['calle', 'numero']) address.querySelector<HTMLInputElement>(`[name="${n}"]`)!.required = home;
     if (home) startDeliveryMap(address, renderTotals);
     renderTotals();
   }

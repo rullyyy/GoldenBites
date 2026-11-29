@@ -76,7 +76,7 @@ function parseOrder(raw: any): Order | string {
     // la zona se calcula aquí con las coordenadas del pin; lo que diga el navegador no cuenta
     const lat = Number(c.lat);
     const lng = Number(c.lng);
-    if (!c.lat || !c.lng || !Number.isFinite(lat) || !Number.isFinite(lng)) return 'Marca en el mapa dónde te entregamos.';
+    if (!c.lat || !c.lng || !Number.isFinite(lat) || !Number.isFinite(lng)) return 'Elige tu calle de la lista o usa tu ubicación.';
     const hit = zoneFor(lat, lng);
     if (!hit) return 'Esa ubicación está fuera de nuestra zona de entrega.';
     customer.zona = hit.id;

@@ -3,7 +3,6 @@ import GB from './GB.astro';
 import Logo from './Logo.astro';
 import { shipping } from '../data/menu';
 
-const [inside, outside] = shipping.zones;
 const steps = [
   { n: '01', t: 'Arma tu caja', d: 'Box 4, Box 6, Party Box de 12 o galletas sueltas. Repite tus favoritas sin problema.' },
   { n: '02', t: 'Envía tu pedido', d: 'Elige fecha, pick-up o domicilio y forma de pago. Ves el total con envío y te llega un folio al instante.' },
@@ -12,7 +11,7 @@ const steps = [
 const facts = [
   { k: '1–3 días', v: 'de preparación, según tu pedido' },
   { k: '24/7', v: 'recibimos pedidos a cualquier hora' },
-  { k: `Envío gratis desde $${shipping.freeFrom}`, v: `si no: $${inside.price} cerca, $${outside.price} más lejos (Hermosillo)` },
+  { k: `Envío gratis desde $${shipping.freeFrom}`, v: 'en Hermosillo; si no, se calcula solo con tu dirección' },
   { k: 'Transferencia o efectivo', v: 'sin anticipo' },
 ];
 ---

@@ -52,7 +52,7 @@ Cada pedido manda 2 correos: uno a ti (al responderlo le contestas al cliente) y
 
 | Qué | Dónde |
 |---|---|
-| Remitente y buzón de pedidos (`MAIL_FROM`) | `wrangler.toml`, sección `[vars]` |
+| Remitente (`MAIL_FROM` = pedidos@goldenbiteshmo.com) y buzón donde llegan los pedidos (`ORDER_TO`) | `wrangler.toml`, sección `[vars]` |
 | Site Key de Turnstile (pública) | `turnstileSiteKey` en `src/data/menu.ts` |
 | `BREVO_API_KEY` | Cloudflare → Workers & Pages → goldenbites → *Settings → Variables and Secrets*, tipo **Secret** |
 | `TURNSTILE_SECRET` | igual, tipo **Secret** |

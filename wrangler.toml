@@ -7,4 +7,6 @@ compatibility_flags = ["nodejs_compat"]
 # Las secretas (BREVO_API_KEY, TURNSTILE_SECRET) van en el panel de Cloudflare:
 # Pages → goldenbites → Settings → Variables and Secrets → tipo "Secret".
 [vars]
-MAIL_FROM = "goldenbites.hmo@gmail.com"
+MAIL_FROM = "pedidos@goldenbiteshmo.com"
+# Buzón donde te llegan los pedidos y a donde contestan los clientes.
+ORDER_TO = "goldenbites.hmo@gmail.com"

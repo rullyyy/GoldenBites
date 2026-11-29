@@ -94,7 +94,7 @@ check(totalOf(far) === '$200', `$120 + más lejos $80 → ${totalOf(far)}`);
 const pick = await call({ ...good, items: box4, customer: { ...customer, entrega: 'Pick-up' } });
 check(totalOf(pick) === '$120', `pick-up sin envío → ${totalOf(pick)}`);
 check(ok.body.owner.html.includes('&lt;b&gt;hola'), 'customer notes are escaped');
-check(near.body.owner.html.includes('google.com/maps/search/?api=1&query=29.095,-110.997'), 'owner email has Google Maps button');
+check(near.body.owner.html.includes('google.com/maps/search/?api=1&query=' + encodeURIComponent('Calle Falsa 123, Col. Centro, Hermosillo, Sonora')), 'owner email: botón de Google Maps busca la dirección escrita');
 writeFileSync('tools/out/owner-envio.html', near.body.owner.html);
 
 // --- envío real simulado por Brevo (se intercepta fetch; no sale nada a internet) ---
@@ -108,7 +108,7 @@ writeFileSync('tools/out/owner-envio.html', near.body.owner.html);
     }
     return realFetch(url, init);
   };
-  const brevoEnv = { TURNSTILE_SECRET: env.TURNSTILE_SECRET, BREVO_API_KEY: 'test-key', MAIL_FROM: 'goldenbites.hmo@gmail.com' };
+  const brevoEnv = { TURNSTILE_SECRET: env.TURNSTILE_SECRET, BREVO_API_KEY: 'test-key', MAIL_FROM: 'pedidos@goldenbiteshmo.com', ORDER_TO: 'goldenbites.hmo@gmail.com' };
   const res = await onRequestPost({
     request: new Request('https://goldenbites.pages.dev/api/order', { method: 'POST', body: JSON.stringify(good) }),
     env: brevoEnv,
@@ -118,7 +118,8 @@ writeFileSync('tools/out/owner-envio.html', near.body.owner.html);
   check(sent.length === 2, `brevo: 2 correos enviados → ${sent.length}`);
   check(sent[0]?.body.to[0].email === 'goldenbites.hmo@gmail.com' && sent[0]?.body.replyTo.email === 'cliente@example.com', 'brevo: pedido a ti, responder va al cliente');
   check(sent[1]?.body.to[0].email === 'cliente@example.com', 'brevo: confirmación al cliente');
-  check(sent.every((s) => s.key === 'test-key' && s.body.sender.email === 'goldenbites.hmo@gmail.com'), 'brevo: clave y remitente correctos');
+  check(sent.every((s) => s.key === 'test-key' && s.body.sender.email === 'pedidos@goldenbiteshmo.com'), 'brevo: clave y remitente pedidos@goldenbiteshmo.com');
+check(sent[1]?.body.replyTo?.email === 'goldenbites.hmo@gmail.com', 'brevo: si el cliente responde, te llega a tu Gmail');
 
   // calendario: 5 dic 2026 a las 16:30 en Hermosillo (UTC-7) = 23:30 UTC
   // el correo trae un enlace a /api/calendar; se sigue y se lee el .ics que regresa

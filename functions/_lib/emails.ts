@@ -57,10 +57,18 @@ const zoneName = (o: Order) => {
   const name = shipping.zones.find((z) => z.id === o.customer.zona)?.name ?? '';
   return o.customer.km != null ? `${name} · ${o.customer.km.toLocaleString('es-MX')} km` : name;
 };
-const mapsUrl = (o: Order) =>
-  o.customer.entrega === 'A domicilio' && o.customer.lat != null && o.customer.lng != null
+/**
+ * Enlace a Google Maps con la dirección escrita (calle, número y colonia): Google sí conoce
+ * los números de casa. Las referencias entre paréntesis no se mandan a la búsqueda.
+ */
+const mapsUrl = (o: Order) => {
+  if (o.customer.entrega !== 'A domicilio') return null;
+  const addr = o.customer.direccion.replace(/\s*\([^)]*\)\s*$/, '').trim();
+  if (addr) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${addr}, Hermosillo, Sonora`)}`;
+  return o.customer.lat != null && o.customer.lng != null
     ? `https://www.google.com/maps/search/?api=1&query=${o.customer.lat},${o.customer.lng}`
     : null;
+};
 const shipLabel = (o: Order) =>
   o.customer.entrega === 'Pick-up' ? 'Pick-up' : shipCost(o) === 0 ? 'Gratis' : money(shipCost(o));
 const count = (o: Order) => o.items.reduce((s, it) => s + it.cookies.length, 0);
@@ -116,7 +124,7 @@ function shell(origin: string, preheader: string, body: string) {
 </body></html>`;
 }
 
-function itemsTable(o: Order, origin: string) {
+function itemsTable(o: Order, origin: string, forOwner = false) {
   const rows = o.items
     .map((it) => {
       const g = grouped(it.cookies);
@@ -143,7 +151,7 @@ function itemsTable(o: Order, origin: string) {
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
         <tr><td style="padding:2px 0;font:14px ${SANS};color:${C.cocoaSoft};">Galletas</td>
             <td align="right" style="padding:2px 0;font:600 14px ${SANS};color:${C.cocoa};">${money(subtotal(o))}</td></tr>
-        <tr><td style="padding:2px 0;font:14px ${SANS};color:${C.cocoaSoft};">Envío${o.customer.entrega === 'A domicilio' ? ` · ${esc(zoneName(o))}` : ''}</td>
+        <tr><td style="padding:2px 0;font:14px ${SANS};color:${C.cocoaSoft};">Envío${forOwner && o.customer.entrega === 'A domicilio' ? ` · ${esc(zoneName(o))}` : ''}</td>
             <td align="right" style="padding:2px 0;font:600 14px ${SANS};color:${C.cocoa};">${shipLabel(o)}</td></tr>
         <tr><td style="padding-top:10px;font:600 13px ${SANS};letter-spacing:.12em;text-transform:uppercase;color:${C.pinkDeep};">Total</td>
             <td align="right" style="padding-top:10px;font:800 30px ${SERIF};color:${C.gold};">${money(total(o))}</td></tr>
@@ -240,7 +248,7 @@ export function ownerEmail(o: Order, origin: string) {
         </table>
       </td></tr>
     </table>
-    ${itemsTable(o, origin)}`;
+    ${itemsTable(o, origin, true)}`;
 
   const text = [
     `Nuevo pedido ${o.folio}`,
@@ -279,7 +287,7 @@ export function customerEmail(o: Order, origin: string) {
       </td></tr>
       <tr><td style="padding:20px 24px 6px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-          ${row('Entrega', `${c.entrega === 'Pick-up' ? 'Pasas por él (te enviamos la ubicación)' : `A domicilio · ${esc(zoneName(o))}<br>${esc(c.direccion)}`}`)}
+          ${row('Entrega', `${c.entrega === 'Pick-up' ? 'Pasas por él (te enviamos la ubicación)' : `A domicilio<br>${esc(c.direccion)}`}`)}
           ${row('Para', esc(when(o)))}
           ${row('Pago', c.pago)}
         </table>
