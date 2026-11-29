@@ -14,6 +14,7 @@ import {
 import { business, shipping, shippingCost } from '../data/menu';
 import { getDelivery, resetDeliveryMap, startDeliveryMap } from './delivery-map';
 import { hideTicket, showTicket } from './ticket';
+import { checkDiscount, discountAmount, findDiscount, normalizeCode, type Discount } from '../data/discounts';
 
 /**
  * Los pedidos van a /api/order (functions/api/order.ts en Cloudflare Pages), que manda
@@ -125,9 +126,88 @@ export function initOrder() {
   const address = document.querySelector<HTMLElement>('[data-address]')!;
   const done = document.querySelector<HTMLElement>('[data-done]')!;
 
-  /** Galletas + envío según la dirección, y la barra de "envío gratis". */
+  /* ------------------------------------------------ código de descuento -- */
+  const promoInput = document.querySelector<HTMLInputElement>('[data-promo-input]')!;
+  const promoBtn = document.querySelector<HTMLButtonElement>('[data-promo-apply]')!;
+  const promoMsg = document.querySelector<HTMLElement>('[data-promo-msg]')!;
+  let promo: Discount | null = null;
+
+  const setPromoMsg = (text: string, kind: 'ok' | 'err' | '' = '') => {
+    promoMsg.textContent = text;
+    promoMsg.className = `promo__msg${kind ? ` is-${kind}` : ''}`;
+  };
+  function clearPromo(msg = '', kind: 'ok' | 'err' | '' = '') {
+    promo = null;
+    promoBtn.textContent = 'Aplicar';
+    promoInput.readOnly = false;
+    setPromoMsg(msg, kind);
+    renderTotals();
+  }
+
+  async function applyPromo() {
+    if (promo) {
+      // segundo toque = quitar el código
+      promoInput.value = '';
+      return clearPromo();
+    }
+    const code = normalizeCode(promoInput.value);
+    if (!code) return setPromoMsg('Escribe tu código.', 'err');
+    // revisión rápida sin servidor: existe y está vigente
+    const local = checkDiscount(code);
+    if (!local.ok) return setPromoMsg(local.error, 'err');
+    // ¿ya lo usó este cliente? lo revisa el servidor
+    promoBtn.disabled = true;
+    setPromoMsg('Revisando…');
+    try {
+      const res = await fetch('/api/discount', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          codigo: code,
+          telefono: form.querySelector<HTMLInputElement>('[name="telefono"]')?.value ?? '',
+          email: form.querySelector<HTMLInputElement>('[name="email"]')?.value ?? '',
+        }),
+      });
+      // sin funciones de Cloudflare (astro dev): se acepta con la revisión local
+      const out = res.status === 404 || res.status === 405 ? { ok: true } : await res.json().catch(() => ({ ok: false }));
+      if (!out.ok) return setPromoMsg(out.error || 'No pudimos revisar tu código. Intenta de nuevo.', 'err');
+      promo = local.d;
+      promoInput.value = promo.code;
+      promoInput.readOnly = true;
+      promoBtn.textContent = 'Quitar';
+      setPromoMsg(`✓ ¡Listo! ${promo.pct}% de descuento en tus galletas.`, 'ok');
+      renderTotals();
+    } catch {
+      setPromoMsg('No pudimos revisar tu código. Revisa tu conexión.', 'err');
+    } finally {
+      promoBtn.disabled = false;
+    }
+  }
+  promoBtn.addEventListener('click', applyPromo);
+  promoInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      applyPromo();
+    }
+  });
+  // el QR o un enlace pueden traer ?codigo=FIRSTBITE13
+  const fromUrl = new URLSearchParams(location.search).get('codigo');
+  if (fromUrl && findDiscount(fromUrl)) promoInput.value = normalizeCode(fromUrl);
+
+  /** Descuento actual en pesos (0 si no hay código). */
+  const promoAmount = (sub: number) => (promo ? discountAmount(promo, sub) : 0);
+
+  /** Galletas − descuento + envío según la dirección, y la barra de "envío gratis". */
   function renderTotals() {
     const sub = cartTotal();
+    const disc = promoAmount(sub);
+    const discLabel = document.querySelector<HTMLElement>('[data-cart-disc-label]')!;
+    const discEl = document.querySelector<HTMLElement>('[data-cart-disc]')!;
+    discLabel.hidden = discEl.hidden = !disc;
+    if (promo) {
+      discLabel.textContent = `Descuento ${promo.code} (${promo.pct}%)`;
+      discEl.textContent = `−${money(disc)}`;
+    }
     const home = form.querySelector<HTMLInputElement>('[name="entrega"]:checked')?.value === 'A domicilio';
     const { zone: zoneId, hasPin } = getDelivery();
     const zone = shipping.zones.find((z) => z.id === zoneId);
@@ -142,7 +222,7 @@ export function initOrder() {
           : !zone
             ? 'Fuera de cobertura'
             : money(ship);
-    sumEl.textContent = money(sub + ship);
+    sumEl.textContent = money(sub - disc + ship);
 
     const left = shipping.freeFrom - sub;
     (document.querySelector('[data-freebar-fill]') as HTMLElement).style.width = `${Math.min(100, (sub / shipping.freeFrom) * 100)}%`;
@@ -258,6 +338,7 @@ export function initOrder() {
       ...lines,
       '',
       `Galletas: ${money(cartTotal(cart))}`,
+      promo ? `Descuento ${promo.code}: −${money(promoAmount(cartTotal(cart)))}` : '',
       `Envío: ${document.querySelector('[data-cart-ship]')!.textContent}`,
       `TOTAL: ${document.querySelector('[data-cart-sum]')!.textContent}`,
       '',
@@ -290,6 +371,7 @@ export function initOrder() {
           token,
           items: cart.map((it) => ({ kind: it.kind, boxId: it.kind === 'box' ? it.boxId : undefined, cookies: it.cookies })),
           customer: Object.fromEntries([...data].filter(([k]) => k !== 'botcheck')),
+          codigo: promo?.code,
         }),
       });
       if (res.status === 404 || res.status === 405) {
@@ -298,6 +380,8 @@ export function initOrder() {
       } else {
         const out = await res.json().catch(() => ({}));
         if (!res.ok || !out.ok) {
+          // si el problema es el código, se quita para que pueda enviar sin él
+          if (out.field === 'codigo') clearPromo(out.error, 'err');
           errEl.textContent = out.error || 'No pudimos enviar tu pedido. Intenta de nuevo o escríbenos por WhatsApp.';
           resetTurnstile();
           return;
@@ -312,6 +396,7 @@ export function initOrder() {
         folio: id,
         items: cart.map((it) => ({ ...it, cookies: [...it.cookies] })),
         subtotal: sub,
+        discount: promo ? { label: `Descuento ${promo.code} (${promo.pct}%)`, amount: promoAmount(sub) } : undefined,
         ship,
         shipLabel: home ? (ship ? money(ship) : 'Gratis') : 'Pick-up',
         nombre: String(data.get('nombre') ?? ''),
@@ -324,6 +409,8 @@ export function initOrder() {
       });
       clearCart();
       form.reset();
+      promoInput.value = '';
+      clearPromo();
       address.hidden = true;
       resetDeliveryMap();
       resetTurnstile();

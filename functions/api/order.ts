@@ -9,14 +9,16 @@
  *   TURNSTILE_SECRET    (secreta) clave de Turnstile
  *   ORDER_TO            (opcional) a dónde llegan los pedidos; por defecto MAIL_FROM
  *   DRY_RUN             (opcional) "1" = no envía, regresa el HTML para revisarlo
+ *   GB_DESCUENTOS       (binding de KV) quién ya usó cada código de descuento
  */
 import { boxes, business, cookies } from '../../src/data/menu';
 import { zoneFor } from '../../src/data/delivery';
 import { customerEmail, ownerEmail, type Order } from '../_lib/emails';
 import { mailProvider, sendMails, type MailEnv } from '../_lib/mailer';
+import { applied, markUsed, validateFor, type DiscountEnv } from '../_lib/discount-store';
 
 
-interface Env extends MailEnv {
+interface Env extends MailEnv, DiscountEnv {
   TURNSTILE_SECRET?: string;
   ORDER_TO?: string;
   DRY_RUN?: string;
@@ -26,6 +28,7 @@ const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
 
 const cookieIds = new Set(cookies.map((c) => c.id));
+const priceById = new Map(cookies.map((c) => [c.id, c.price]));
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -121,6 +124,17 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
   const order = parseOrder(raw);
   if (typeof order === 'string') return json({ ok: false, error: order }, 422);
 
+  // código de descuento: se revisa aquí otra vez y el monto se calcula en el servidor
+  const codigo = str(raw?.codigo, 40);
+  let discount: Extract<Awaited<ReturnType<typeof validateFor>>, { ok: true }>['d'] | null = null;
+  if (codigo) {
+    const r = await validateFor(env, codigo, order.customer.telefono, order.customer.email);
+    if (!r.ok) return json({ ok: false, error: r.error, field: 'codigo' }, 422);
+    discount = r.d;
+    const cookiesSubtotal = order.items.reduce((s, it) => s + it.cookies.reduce((a, id) => a + (priceById.get(id) ?? 0), 0), 0);
+    order.descuento = applied(r.d, cookiesSubtotal);
+  }
+
   const origin = new URL(request.url).origin;
   const owner = ownerEmail(order, origin);
   const client = customerEmail(order, origin);
@@ -152,6 +166,8 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
     // lo que importa es que el pedido te llegue a ti; si solo falla la confirmación, el pedido sigue válido
     if (!toOwner) return json(failed, 502);
     if (!toClient) console.error('customer email failed', order.folio);
+    // el pedido ya te llegó: el código queda usado para este cliente
+    if (discount) await markUsed(env, discount, order.customer.telefono, order.customer.email, order.folio).catch((e) => console.error('markUsed failed', e));
   } catch (e) {
     console.error('order email failed', order.folio, e);
     return json(failed, 502);

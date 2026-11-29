@@ -8,6 +8,8 @@ export type TicketData = {
   folio: string;
   items: CartItem[];
   subtotal: number;
+  /** código de descuento aplicado */
+  discount?: { label: string; amount: number };
   ship: number;
   /** texto del envío: "Pick-up", "Gratis", "Cerca · $50"… */
   shipLabel: string;
@@ -147,8 +149,15 @@ export function showTicket(root: HTMLElement, t: TicketData) {
     });
   }
   $(root, '[data-t-sub]').textContent = money(t.subtotal);
+  const disc = t.discount?.amount ?? 0;
+  const discRow = $(root, '[data-t-disc-row]');
+  discRow.hidden = !disc;
+  if (t.discount) {
+    $(root, '[data-t-disc-label]').textContent = t.discount.label;
+    $(root, '[data-t-disc]').textContent = `−${money(disc)}`;
+  }
   $(root, '[data-t-ship]').textContent = t.ship ? money(t.ship) : t.shipLabel;
-  $(root, '[data-t-total]').textContent = money(t.subtotal + t.ship);
+  $(root, '[data-t-total]').textContent = money(t.subtotal - disc + t.ship);
   $(root, '[data-t-delivery]').textContent = home ? `A domicilio · ${t.direccion}` : 'Pasas por él (te mandamos la ubicación)';
   $(root, '[data-t-when]').textContent = whenText(t.fecha, t.hora);
   $(root, '[data-t-pay]').textContent = t.pago;

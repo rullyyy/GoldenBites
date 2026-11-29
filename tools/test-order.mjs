@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 
 mkdirSync('tools/out', { recursive: true });
 await build({
-  entryPoints: { order: 'functions/api/order.ts', calendar: 'functions/api/calendar.ts' },
+  entryPoints: { order: 'functions/api/order.ts', calendar: 'functions/api/calendar.ts', discount: 'functions/api/discount.ts' },
   bundle: true,
   format: 'esm',
   platform: 'neutral',
@@ -171,6 +171,92 @@ check(sent[1]?.body.replyTo?.email === 'goldenbites.hmo@gmail.com', 'brevo: si e
   });
   check(none.status === 500, `sin proveedor configurado → ${none.status}`);
   globalThis.fetch = realFetch;
+}
+
+/* ------------------------------------------------ códigos de descuento --- */
+{
+  const fakeKV = () => {
+    const m = new Map();
+    return { m, get: async (k) => m.get(k) ?? null, put: async (k, v) => void m.set(k, v) };
+  };
+  const realNow = Date.now;
+  const at = (iso) => (Date.now = () => new Date(iso).getTime());
+  const kv = fakeKV();
+  const denv = { ...env, GB_DESCUENTOS: kv };
+  const order = (extra = {}, envX = denv) =>
+    onRequestPost({
+      request: new Request('https://goldenbites.pages.dev/api/order', {
+        method: 'POST',
+        body: JSON.stringify({ ...good, items: box4, customer: { ...customer, entrega: 'Pick-up' }, ...extra }),
+      }),
+      env: envX,
+    }).then(async (r) => ({ status: r.status, body: await r.json() }));
+
+  at('2026-11-30T12:00:00-07:00');
+  let r = await order({ codigo: 'FIRSTBITE13' });
+  check(r.status === 422 && /1 de diciembre/.test(r.body.error), `descuento: antes del 1 dic no aplica → ${r.body.error}`);
+
+  at('2026-12-01T00:30:00-07:00');
+  r = await order({ codigo: 'firstbite13 ' });
+  const t = r.body.owner?.text ?? '';
+  check(r.status === 200 && t.includes('Descuento FIRSTBITE13 (13%): −$16'), 'descuento: 13% de $120 = $16 (minúsculas y espacios aceptados)');
+  check(totalOf(r) === '$104', `descuento: total $120 − $16 = ${totalOf(r)}`);
+  check(r.body.client?.html.includes('−$16'), 'descuento: aparece en el correo del cliente');
+
+  r = await order({ codigo: 'NOEXISTE' });
+  check(r.status === 422 && r.body.field === 'codigo', 'descuento: código inexistente → error en el campo del código');
+
+  at('2027-03-01T08:00:00-07:00');
+  r = await order({ codigo: 'FIRSTBITE13' });
+  check(r.status === 422 && /venció/.test(r.body.error), `descuento: después del 28 feb → ${r.body.error}`);
+  at('2027-02-28T23:30:00-07:00');
+  r = await order({ codigo: 'FIRSTBITE13' });
+  check(r.status === 200, 'descuento: el 28 feb a las 11:30 pm todavía aplica (hora de Hermosillo)');
+
+  r = await order({ codigo: 'FIRSTBITE13' }, { ...env });
+  check(r.status === 422 && /no están disponibles/.test(r.body.error), 'descuento: sin KV configurado → no aplica (no se regala)');
+
+  // una vez por cliente: con correo real (no DRY_RUN) se marca como usado
+  const sentMails = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).startsWith('https://api.brevo.com/')) {
+      sentMails.push(JSON.parse(init.body));
+      return new Response('{"messageId":"x"}', { status: 201 });
+    }
+    return realFetch(url, init);
+  };
+  const live = { TURNSTILE_SECRET: env.TURNSTILE_SECRET, BREVO_API_KEY: 'k', MAIL_FROM: 'pedidos@goldenbiteshmo.com', GB_DESCUENTOS: kv };
+  r = await order({ codigo: 'FIRSTBITE13' }, live);
+  check(r.status === 200, 'descuento: primer pedido real con código → aceptado');
+  check(kv.m.has('FIRSTBITE13:tel:6620000000') && kv.m.has('FIRSTBITE13:mail:cliente@example.com'), 'descuento: queda guardado por teléfono y por correo');
+  r = await order({ codigo: 'FIRSTBITE13', customer: { ...customer, entrega: 'Pick-up', email: 'otro@example.com' } }, live);
+  check(r.status === 422 && /ya se usó/.test(r.body.error), 'descuento: mismo teléfono con otro correo → ya se usó');
+  r = await order({ codigo: 'FIRSTBITE13', customer: { ...customer, entrega: 'Pick-up', telefono: '662 999 9999' } }, live);
+  check(r.status === 422, 'descuento: mismo correo con otro teléfono → ya se usó');
+  r = await order({}, live);
+  check(r.status === 200, 'descuento: el mismo cliente puede seguir comprando sin código');
+
+  // si el correo a ti falla, el código NO se gasta
+  const kv2 = fakeKV();
+  globalThis.fetch = async (url, init) =>
+    String(url).startsWith('https://api.brevo.com/') ? new Response('{}', { status: 500 }) : realFetch(url, init);
+  r = await order({ codigo: 'FIRSTBITE13' }, { ...live, GB_DESCUENTOS: kv2 });
+  check(r.status === 502 && kv2.m.size === 0, 'descuento: si el pedido no se envía, el código no se gasta');
+
+  // /api/discount
+  const { onRequestPost: discountPost } = await import(pathToFileURL('tools/out/discount.mjs').href + `?t=${Date.now()}`);
+  const ask = async (body, e = { GB_DESCUENTOS: kv }) => {
+    const res = await discountPost({ request: new Request('https://x/api/discount', { method: 'POST', body: JSON.stringify(body) }), env: e });
+    return { status: res.status, body: await res.json() };
+  };
+  let q = await ask({ codigo: 'FIRSTBITE13', telefono: '662 000 0000', email: 'cliente@example.com' });
+  check(q.status === 422 && /ya se usó/.test(q.body.error), 'api/discount: cliente que ya lo usó → aviso');
+  q = await ask({ codigo: 'FIRSTBITE13', telefono: '6621112233', email: 'nuevo@example.com' });
+  check(q.status === 200 && q.body.pct === 13, 'api/discount: cliente nuevo → 13%');
+
+  globalThis.fetch = realFetch;
+  Date.now = realNow;
 }
 
 if (failures) process.exit(1);

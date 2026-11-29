@@ -10,3 +10,8 @@ compatibility_flags = ["nodejs_compat"]
 MAIL_FROM = "pedidos@goldenbiteshmo.com"
 # Buzón donde te llegan los pedidos y a donde contestan los clientes.
 ORDER_TO = "goldenbites.hmo@gmail.com"
+
+# Quién ya usó cada código de descuento (ver src/data/discounts.ts y el README)
+[[kv_namespaces]]
+binding = "GB_DESCUENTOS"
+id = "7ae70b1d46bb48c4b27d867399d6eb71"

@@ -58,3 +58,20 @@ Cada pedido manda 2 correos: uno a ti (al responderlo le contestas al cliente) y
 | `TURNSTILE_SECRET` | igual, tipo **Secret** |
 
 Después de guardar los secretos, vuelve a desplegar (*Deployments → Retry deployment*).
+
+## Códigos de descuento
+
+Los códigos están en `src/data/discounts.ts` (código, porcentaje y fechas de vigencia, hora de Hermosillo).
+Hoy: **FIRSTBITE13**, 13% sobre las galletas (el envío no se descuenta), del 1 dic 2026 al 28 feb 2027,
+una vez por cliente. Se suma con el envío gratis.
+
+- El cliente lo escribe en el paso 3 o llega con `goldenbiteshmo.com/pedido?codigo=FIRSTBITE13`.
+- El servidor revisa el código y calcula el descuento; el navegador no puede alterarlo.
+- **Una vez por cliente:** al llegarte el pedido, se guarda su teléfono y su correo en Cloudflare KV
+  (`GB_DESCUENTOS`). Si cualquiera de los dos ya lo usó, ya no aplica.
+- **Reactivar a un cliente** (p. ej. si cancelaste su pedido): Cloudflare → *Storage & Databases* → *KV* →
+  `GB_DESCUENTOS` → busca y borra sus dos claves, `FIRSTBITE13:tel:6621234567` y `FIRSTBITE13:mail:correo@ejemplo.com`.
+- Sin el KV conectado, los códigos responden "no están disponibles" (nunca se regalan).
+
+**Conectar el KV (una vez):** crea el espacio `GB_DESCUENTOS` en Cloudflare → *Storage & Databases* → *KV* y
+pega su ID en `wrangler.toml`, sección `[[kv_namespaces]]`.

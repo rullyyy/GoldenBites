@@ -26,6 +26,8 @@ export type Order = {
     notas: string;
   };
   items: Array<{ kind: 'box'; boxId: string; cookies: string[] } | { kind: 'loose'; cookies: string[] }>;
+  /** código de descuento aplicado (lo calcula el servidor) */
+  descuento?: { codigo: string; pct: number; monto: number };
 };
 
 const C = {
@@ -52,7 +54,9 @@ const esc = (s: string) =>
 const priceOf = (ids: string[]) => ids.reduce((s, id) => s + (byId.get(id)?.price ?? 0), 0);
 const subtotal = (o: Order) => o.items.reduce((s, it) => s + priceOf(it.cookies), 0);
 const shipCost = (o: Order) => (o.customer.entrega === 'A domicilio' ? shippingCost(o.customer.zona, subtotal(o)) : 0);
-const total = (o: Order) => subtotal(o) + shipCost(o);
+const discountOf = (o: Order) => o.descuento?.monto ?? 0;
+const total = (o: Order) => subtotal(o) - discountOf(o) + shipCost(o);
+const discountLabel = (o: Order) => (o.descuento ? `Descuento ${o.descuento.codigo} (${o.descuento.pct}%)` : '');
 const zoneName = (o: Order) => {
   const name = shipping.zones.find((z) => z.id === o.customer.zona)?.name ?? '';
   return o.customer.km != null ? `${name} · ${o.customer.km.toLocaleString('es-MX')} km` : name;
@@ -151,6 +155,12 @@ function itemsTable(o: Order, origin: string, forOwner = false) {
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
         <tr><td style="padding:2px 0;font:14px ${SANS};color:${C.cocoaSoft};">Galletas</td>
             <td align="right" style="padding:2px 0;font:600 14px ${SANS};color:${C.cocoa};">${money(subtotal(o))}</td></tr>
+        ${
+          o.descuento
+            ? `<tr><td style="padding:2px 0;font:600 14px ${SANS};color:${C.pinkDeep};">${esc(discountLabel(o))}</td>
+            <td align="right" style="padding:2px 0;font:700 14px ${SANS};color:${C.pinkDeep};">−${money(discountOf(o))}</td></tr>`
+            : ''
+        }
         <tr><td style="padding:2px 0;font:14px ${SANS};color:${C.cocoaSoft};">Envío${forOwner && o.customer.entrega === 'A domicilio' ? ` · ${esc(zoneName(o))}` : ''}</td>
             <td align="right" style="padding:2px 0;font:600 14px ${SANS};color:${C.cocoa};">${shipLabel(o)}</td></tr>
         <tr><td style="padding-top:10px;font:600 13px ${SANS};letter-spacing:.12em;text-transform:uppercase;color:${C.pinkDeep};">Total</td>
@@ -254,7 +264,7 @@ export function ownerEmail(o: Order, origin: string) {
     `Nuevo pedido ${o.folio}`,
     '',
     ...o.items.map((it) => `• ${title(it)}: ${grouped(it.cookies).map(({ c, n }) => `${n}× ${c.name}`).join(', ')} — ${money(priceOf(it.cookies))}`),
-    `Galletas: ${money(subtotal(o))} · Envío: ${shipLabel(o)}`,
+    `Galletas: ${money(subtotal(o))}${o.descuento ? ` · ${discountLabel(o)}: −${money(discountOf(o))}` : ''} · Envío: ${shipLabel(o)}`,
     `TOTAL: ${money(total(o))}`,
     '',
     `Cliente: ${c.nombre} · ${c.telefono} · ${c.email}`,
@@ -306,7 +316,7 @@ export function customerEmail(o: Order, origin: string) {
     `¡Gracias, ${first}! Recibimos tu pedido ${o.folio}.`,
     '',
     ...o.items.map((it) => `• ${title(it)}: ${grouped(it.cookies).map(({ c, n }) => `${n}× ${c.name}`).join(', ')} — ${money(priceOf(it.cookies))}`),
-    `Galletas: ${money(subtotal(o))} · Envío: ${shipLabel(o)} · Total: ${money(total(o))}`,
+    `Galletas: ${money(subtotal(o))}${o.descuento ? ` · ${discountLabel(o)}: −${money(discountOf(o))}` : ''} · Envío: ${shipLabel(o)} · Total: ${money(total(o))}`,
     '',
     `Entrega: ${c.entrega} · ${when(o)} · Pago: ${c.pago}`,
     'Te escribimos pronto para confirmar. — Golden Bites',
