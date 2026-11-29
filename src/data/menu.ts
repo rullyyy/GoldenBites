@@ -40,6 +40,9 @@ export const boxes: BoxSize[] = [
  * porque este archivo termina en el código público del sitio.
  * El envío es gratis cuando las galletas suman `freeFrom` o más.
  */
+/** Horarios que el cliente puede elegir en "Hora aprox." (de 9:00 a.m. a 9:00 p.m., cada 30 min). */
+export const hourSlots = { from: 9, to: 21, everyMin: 30 };
+
 export const shipping = {
   origin: [29.1, -111.01] as [number, number],
   freeFrom: 300,

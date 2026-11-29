@@ -79,7 +79,25 @@ export function initFlow(order: OrderApi) {
   }
 
   /* ------------------------------------------------------ barra inferior */
+  // En el paso 3 la barra no repite el botón "Enviar pedido":
+  //  - en computadora se oculta (el resumen y el botón ya se ven juntos);
+  //  - en celular solo aparece mientras el botón principal está fuera de la pantalla.
+  const wide = matchMedia('(min-width: 861px)');
+  let submitVisible = false;
+  new IntersectionObserver(([e]) => {
+    submitVisible = e.isIntersecting;
+    syncBarVisibility();
+  }).observe(submit);
+  wide.addEventListener('change', () => syncBarVisibility());
+  function syncBarVisibility() {
+    const hide = current === 'confirmar' && (wide.matches || submitVisible);
+    bar.classList.toggle('is-away', hide);
+    bar.toggleAttribute('inert', hide);
+    document.documentElement.classList.toggle('flowbar-away', hide && wide.matches);
+  }
+
   function renderBar() {
+    syncBarVisibility();
     const n = cartCount();
     back.hidden = current === 'caja';
     next.disabled = false;
@@ -101,7 +119,7 @@ export function initFlow(order: OrderApi) {
         next.disabled = true;
       }
     } else {
-      label.textContent = `${n} galleta${n === 1 ? '' : 's'} · total`;
+      label.textContent = `Total · ${n} galleta${n === 1 ? '' : 's'}`;
       amount.textContent = sumEl.textContent || money(cartTotal());
       next.textContent = current === 'entrega' ? 'Revisar pedido →' : submit.disabled ? 'Enviando…' : 'Enviar pedido';
       if (current === 'confirmar') next.disabled = submit.disabled;

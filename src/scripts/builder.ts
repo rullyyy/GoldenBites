@@ -252,7 +252,7 @@ export function initBuilder() {
   addBtn.addEventListener('click', () => {
     if (!ready()) return;
     addItem(mode.slots ? { kind: 'box', boxId: mode.id, cookies: [...picks] } : { kind: 'loose', cookies: [...picks] });
-    toast(`${mode.name} agregada a tu pedido`, picks[0]);
+    toast(`${mode.name} agregada`, 'Ya está en tu pedido 🍪', picks[0]);
     const box = $('[data-box]');
     const cartLink = document.querySelector('[data-flow-cart]') ?? document.querySelector('[data-cart-link]');
     if (!reduce() && cartLink) {
@@ -288,7 +288,7 @@ export function initBuilder() {
     history.replaceState(history.state, '', `${location.pathname}${params.size ? `?${params}` : ''}${location.hash}`);
     setTimeout(() => {
       add(sabor, document.querySelector(`[data-flavor="${sabor}"]`));
-      toast(`${cookieById(sabor).name} ya está en tu caja 🍪`, sabor, true);
+      toast(`${cookieById(sabor).name} ya está en tu caja`, 'Agrégale más o completa tu caja', sabor, true);
     }, reduce() ? 0 : 500);
   }
 }
@@ -300,11 +300,15 @@ document.addEventListener('click', (e) => {
   if ((e.target as Element).closest('[data-see-box]'))
     document.querySelector('[data-box]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
-function toast(text: string, cookieId?: string, link = true) {
+/** Aviso flotante: foto, título, una línea de apoyo y, si aplica, el botón "Ver caja". */
+function toast(title: string, sub: string, cookieId?: string, seeBox = false) {
   const t = document.querySelector<HTMLElement>('[data-toast]');
   if (!t) return;
-  const img = cookieId ? `<img src="${cookieById(cookieId).img.replace('.webp', '-sm.webp')}" alt="">` : '';
-  t.innerHTML = `${img}<span>${text}</span>${link ? ' <button type="button" data-see-box style="border:0;background:none;padding:0;color:var(--blush);font-weight:700;cursor:pointer">Ver caja</button>' : ''}`;
+  const esc = (x: string) => x.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const img = cookieId ? `<span class="toast__pic"><img src="${cookieById(cookieId).img.replace('.webp', '-sm.webp')}" alt=""></span>` : '';
+  t.innerHTML = `${img}<span class="toast__txt"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${
+    seeBox ? '<button type="button" class="toast__btn" data-see-box>Ver caja</button>' : ''
+  }`;
   t.classList.add('is-on');
   clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => t.classList.remove('is-on'), 2600);
