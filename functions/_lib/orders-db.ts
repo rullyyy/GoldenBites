@@ -142,3 +142,44 @@ export async function updateOrder(db: D1Like, folio: string, patch: { estado?: u
   const row = await db.prepare('SELECT * FROM pedidos WHERE folio = ?').bind(folio).first<PedidoRow>();
   return row ? parse(row) : null;
 }
+
+/**
+ * Números para la pestaña Métricas. Cuentan por día de entrega (`fecha`) y nunca los cancelados.
+ * Sin `from`/`to` toma todo.
+ */
+export async function metrics(db: D1Like, q: { from?: string; to?: string }) {
+  const ranged = !!(q.from && q.to && DAY.test(q.from) && DAY.test(q.to));
+  const where = `p.estado != 'cancelado'${ranged ? ' AND p.fecha BETWEEN ? AND ?' : ''}`;
+  const args = ranged ? [q.from, q.to] : [];
+  const all = <T>(sql: string) => db.prepare(sql).bind(...args).all<T>().then((r) => r.results);
+
+  const [resumen] = await all<Record<string, number>>(`
+    SELECT COUNT(*) pedidos, COALESCE(SUM(total),0) ventas, COALESCE(SUM(subtotal),0) galletas_monto,
+           COALESCE(SUM(descuento),0) descuentos, COALESCE(SUM(envio),0) envios,
+           COUNT(DISTINCT tel10) clientes,
+           COALESCE(SUM(entrega = 'A domicilio'),0) domicilio,
+           COALESCE(SUM(codigo != ''),0) con_codigo,
+           COALESCE(SUM(CASE WHEN pagado = 0 THEN total ELSE 0 END),0) por_cobrar,
+           COALESCE(SUM(pagado = 0),0) sin_pagar
+    FROM pedidos p WHERE ${where}`);
+  const galletas = await all<{ galleta: string; n: number; pedidos: number }>(`
+    SELECT g.galleta, SUM(g.cantidad) n, COUNT(DISTINCT g.folio) pedidos
+    FROM pedido_galletas g JOIN pedidos p ON p.folio = g.folio WHERE ${where}
+    GROUP BY g.galleta ORDER BY n DESC`);
+  const clientes = await all<{ nombre: string; telefono: string; pedidos: number; total: number; galletas: number; ultimo: string }>(`
+    SELECT MAX(p.nombre) nombre, MAX(p.telefono) telefono, COUNT(*) pedidos, SUM(p.total) total,
+           SUM((SELECT SUM(cantidad) FROM pedido_galletas g WHERE g.folio = p.folio)) galletas, MAX(p.fecha) ultimo
+    FROM pedidos p WHERE ${where}
+    GROUP BY p.tel10, lower(trim(p.nombre)) ORDER BY total DESC, pedidos DESC LIMIT 10`);
+  const dias = await all<{ fecha: string; pedidos: number; ventas: number; galletas: number }>(`
+    SELECT p.fecha, COUNT(*) pedidos, SUM(p.total) ventas,
+           SUM((SELECT SUM(cantidad) FROM pedido_galletas g WHERE g.folio = p.folio)) galletas
+    FROM pedidos p WHERE ${where} GROUP BY p.fecha ORDER BY p.fecha`);
+  const cajas = await all<{ caja: string; n: number }>(`
+    SELECT COALESCE(json_extract(i.value, '$.boxId'), 'loose') caja, COUNT(*) n
+    FROM pedidos p, json_each(p.items) i WHERE ${where} GROUP BY caja ORDER BY n DESC`);
+  const pagos = await all<{ pago: string; n: number; total: number }>(`
+    SELECT p.pago, COUNT(*) n, SUM(p.total) total FROM pedidos p WHERE ${where} GROUP BY p.pago ORDER BY n DESC`);
+
+  return { resumen, galletas, clientes, dias, cajas, pagos };
+}

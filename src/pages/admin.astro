@@ -43,6 +43,7 @@ import GB from '../components/GB.astro';
       <nav class="adm-tabs" role="tablist" aria-label="Secciones">
         <button type="button" role="tab" data-tab="pedidos" aria-selected="true">Pedidos <span class="adm-badge" data-new-count hidden></span></button>
         <button type="button" role="tab" data-tab="calendario" aria-selected="false">Calendario</button>
+        <button type="button" role="tab" data-tab="metricas" aria-selected="false">Métricas</button>
       </nav>
       <button type="button" class="adm-refresh" data-refresh aria-label="Actualizar">↻</button>
       <button type="button" class="adm-logout" data-logout>Salir</button>
@@ -63,6 +64,7 @@ import GB from '../components/GB.astro';
 
     <!-- Calendario -->
     <section class="adm-view" data-view="calendario" hidden>
+      <div class="adm-calcol">
       <div class="adm-cal">
         <div class="adm-cal__head">
           <button type="button" data-month="-1" aria-label="Mes anterior">‹</button>
@@ -74,8 +76,26 @@ import GB from '../components/GB.astro';
           <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span>
         </div>
         <div class="adm-cal__grid" data-grid></div>
+        <div class="adm-cal__legend" aria-hidden="true">
+          <span><i class="lg-heat"></i>Más galletas = más rosa</span>
+          <span><i class="lg-dot"></i>Un punto por pedido (color = estado)</span>
+          <span><i class="lg-vac"></i>Vacaciones</span>
+        </div>
+      </div>
+      <div class="adm-month" data-month-sum></div>
       </div>
       <div class="adm-day" data-day></div>
+    </section>
+
+    <!-- Métricas -->
+    <section class="adm-view" data-view="metricas" hidden>
+      <div class="adm-filters" role="radiogroup" aria-label="Periodo">
+        <button type="button" data-range="mes" aria-pressed="true">Este mes</button>
+        <button type="button" data-range="pasado" aria-pressed="false">Mes pasado</button>
+        <button type="button" data-range="30" aria-pressed="false">Últimos 30 días</button>
+        <button type="button" data-range="todo" aria-pressed="false">Todo</button>
+      </div>
+      <div data-metrics aria-live="polite"></div>
     </section>
   </div>
 </Base>
@@ -716,5 +736,518 @@ import GB from '../components/GB.astro';
     .adm-cal__info span {
       display: none;
     }
+  }
+
+  /* ---------- calendario (mejorado) ---------- */
+  .adm-calcol {
+    display: grid;
+    gap: 16px;
+    align-content: start;
+    position: sticky;
+    top: 76px;
+  }
+  .adm-cal__day {
+    --heat: 0;
+    min-height: 74px;
+    background: color-mix(in srgb, var(--pink) calc(var(--heat) * 34%), var(--cream));
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .adm-cal__day:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 14px -10px rgba(59, 36, 24, 0.5);
+  }
+  .adm-cal__day.has-orders {
+    background: color-mix(in srgb, var(--pink) calc(12% + var(--heat) * 40%), var(--cream));
+  }
+  .adm-cal__big {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 1.15rem;
+    line-height: 1;
+  }
+  .adm-cal__big small {
+    font-family: var(--font-body);
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--cocoa-soft);
+    margin-left: 2px;
+  }
+  .adm-cal__dots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    margin-top: auto;
+  }
+  .adm-cal__dots i {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--st, var(--gold));
+    box-shadow: 0 0 0 1.5px #fffdf7;
+  }
+  .st-nuevo { --st: var(--pink); }
+  .st-confirmado { --st: var(--gold); }
+  .st-horneando { --st: #d98b3a; }
+  .st-listo { --st: #5f9a6b; }
+  .st-entregado { --st: #9b8b80; }
+  .adm-cal__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin-top: 12px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--cocoa-soft);
+  }
+  .adm-cal__legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .adm-cal__legend i {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+  }
+  .lg-heat { background: linear-gradient(90deg, var(--cream), color-mix(in srgb, var(--pink) 52%, var(--cream))); box-shadow: inset 0 0 0 1px rgba(59,36,24,.12); }
+  .lg-dot { width: 8px !important; height: 8px !important; border-radius: 999px !important; background: var(--gold); }
+  .lg-vac { background: repeating-linear-gradient(135deg, var(--cream) 0 3px, rgba(59, 36, 24, 0.12) 3px 6px); }
+
+  .adm-month {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .adm-stat {
+    padding: 14px;
+    border-radius: 18px;
+    background: #fffdf7;
+    box-shadow: 0 10px 30px -22px rgba(59, 36, 24, 0.45);
+    min-width: 0;
+  }
+  .adm-stat small {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--cocoa-soft);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .adm-stat strong {
+    display: block;
+    margin-top: 4px;
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    line-height: 1.1;
+  }
+  .adm-stat span {
+    display: block;
+    margin-top: 2px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--cocoa-soft);
+  }
+
+  /* panel del día */
+  .adm-daychips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 14px;
+  }
+  .adm-daychips span {
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(255, 253, 247, 0.12);
+    font-size: 0.82rem;
+    font-weight: 700;
+  }
+  .adm-bake h4 {
+    margin: 16px 0 8px;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--gold-soft);
+  }
+  .adm-bake li strong small {
+    font-family: var(--font-body);
+    font-size: 0.72rem;
+    color: var(--gold-soft);
+    margin-left: 4px;
+  }
+  .adm-bake li:has(.adm-bar) {
+    row-gap: 0;
+  }
+  .adm-bake li:has(.adm-bar) img {
+    grid-row: span 2;
+  }
+  .adm-bake .adm-bar {
+    grid-column: 2 / -1;
+    height: 4px;
+    margin-top: 2px;
+    border-radius: 4px;
+    background: rgba(255, 253, 247, 0.1);
+    overflow: hidden;
+  }
+  .adm-bake .adm-bar i {
+    display: block;
+    height: 100%;
+    border-radius: 4px;
+    background: var(--gold);
+  }
+  .adm-boxes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .adm-boxes span {
+    padding: 6px 10px;
+    border-radius: 12px;
+    background: rgba(255, 253, 247, 0.1);
+    font-weight: 700;
+    font-size: 0.86rem;
+  }
+  .adm-rows {
+    display: grid;
+    gap: 8px;
+  }
+  .adm-row {
+    border-radius: 18px;
+    background: #fffdf7;
+    box-shadow: 0 10px 30px -22px rgba(59, 36, 24, 0.45);
+    border-left: 5px solid var(--st, var(--gold));
+    overflow: hidden;
+  }
+  .adm-row > summary {
+    list-style: none;
+    display: grid;
+    grid-template-columns: 74px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+    padding: 12px 14px;
+    cursor: pointer;
+  }
+  .adm-row > summary::-webkit-details-marker { display: none; }
+  .adm-row__time {
+    font-weight: 800;
+    font-size: 0.9rem;
+  }
+  .adm-row__who {
+    min-width: 0;
+  }
+  .adm-row__who b {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .adm-row__who small {
+    display: block;
+    color: var(--cocoa-soft);
+    font-weight: 600;
+    font-size: 0.8rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .adm-row__end {
+    display: grid;
+    justify-items: end;
+    gap: 4px;
+  }
+  .adm-row__end strong {
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+  }
+  .adm-row .adm-pill {
+    font-size: 0.68rem;
+    padding: 3px 8px;
+  }
+  .adm-row[open] > summary {
+    border-bottom: 1px dashed rgba(59, 36, 24, 0.12);
+  }
+  .adm-row .adm-card {
+    border-left: 0;
+    box-shadow: none;
+    border-radius: 0;
+  }
+  .adm-row .adm-card__top,
+  .adm-row .adm-card__meta .adm-row-hide {
+    display: none;
+  }
+  .adm-paidmark {
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: #2f6a3c;
+  }
+
+  /* ---------- métricas ---------- */
+  .adm-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr));
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .adm-kpis .adm-stat strong {
+    font-size: 1.9rem;
+  }
+  .adm-grid2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: start;
+  }
+  .adm-box {
+    padding: 18px;
+    border-radius: 24px;
+    background: #fffdf7;
+    box-shadow: 0 10px 30px -22px rgba(59, 36, 24, 0.45);
+    min-width: 0;
+  }
+  .adm-box h3 {
+    margin: 0 0 4px;
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+  }
+  .adm-box > p {
+    margin: 0 0 14px;
+    font-size: 0.85rem;
+    color: var(--cocoa-soft);
+    font-weight: 600;
+  }
+  .adm-hbars {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 10px;
+  }
+  .adm-hbars li {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 10px;
+  }
+  .adm-hbars li.no-img {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .adm-hbars img {
+    width: 36px;
+    height: 36px;
+    object-fit: contain;
+    grid-row: span 2;
+  }
+  .adm-hbars .lbl {
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .adm-hbars .val {
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .adm-hbars .val small {
+    font-weight: 600;
+    color: var(--cocoa-soft);
+    margin-left: 4px;
+  }
+  .adm-hbars .track {
+    grid-column: span 2;
+    height: 8px;
+    border-radius: 4px;
+    background: rgba(59, 36, 24, 0.06);
+  }
+  .adm-hbars li.no-img .track {
+    grid-column: 1 / -1;
+  }
+  .adm-hbars .track i {
+    display: block;
+    height: 100%;
+    min-width: 4px;
+    border-radius: 4px;
+    background: var(--gold);
+  }
+  .adm-hbars li:first-child .track i {
+    background: var(--pink);
+  }
+  .adm-weeks {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    align-items: end;
+    gap: 6px;
+    height: 190px;
+    padding-top: 22px;
+    border-bottom: 1px solid rgba(59, 36, 24, 0.15);
+  }
+  .adm-week {
+    position: relative;
+    height: 100%;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    cursor: default;
+  }
+  .adm-week i {
+    display: block;
+    width: min(100%, 38px);
+    min-height: 3px;
+    border-radius: 4px 4px 0 0;
+    background: var(--gold);
+  }
+  .adm-week:hover i,
+  .adm-week:focus-visible i {
+    background: var(--pink);
+  }
+  .adm-week::after {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: calc(var(--h) + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 6px 9px;
+    border-radius: 10px;
+    background: var(--cocoa);
+    color: var(--cream);
+    font-size: 0.75rem;
+    font-weight: 700;
+    white-space: pre;
+    text-align: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s;
+    z-index: 2;
+  }
+  .adm-week:hover::after,
+  .adm-week:focus-visible::after {
+    opacity: 1;
+  }
+  .adm-week.is-max b {
+    position: absolute;
+    bottom: calc(var(--h) + 4px);
+    font-size: 0.72rem;
+    font-weight: 800;
+  }
+  .adm-week:hover b { opacity: 0; }
+  .adm-weeklbl {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 6px;
+    margin-top: 6px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--cocoa-soft);
+    text-align: center;
+  }
+  .adm-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+  }
+  .adm-table th {
+    text-align: left;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--cocoa-soft);
+    padding: 0 6px 8px;
+  }
+  .adm-table td {
+    padding: 9px 6px;
+    border-top: 1px solid rgba(59, 36, 24, 0.07);
+    font-weight: 600;
+  }
+  .adm-table td.num,
+  .adm-table th.num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .adm-table td b {
+    display: block;
+  }
+  .adm-table td small {
+    color: var(--cocoa-soft);
+    font-weight: 600;
+  }
+  .adm-table a {
+    color: var(--pink-deep);
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .adm-rank {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    background: var(--blush);
+    font-size: 0.78rem;
+    font-weight: 800;
+  }
+  .adm-wide {
+    grid-column: 1 / -1;
+  }
+  .adm-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: -6px 0 18px;
+  }
+  .adm-chips span {
+    padding: 7px 12px;
+    border-radius: 999px;
+    background: rgba(59, 36, 24, 0.06);
+    font-size: 0.85rem;
+    font-weight: 700;
+  }
+  @media (max-width: 860px) {
+    .adm-calcol { position: static; }
+    .adm-grid2 { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 640px) {
+    .adm-top {
+      flex-wrap: wrap;
+    }
+    .adm-tabs {
+      order: 3;
+      width: 100%;
+    }
+    .adm-tabs button {
+      flex: 1;
+      padding: 10px 6px;
+    }
+    .adm-kpis {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .adm-kpis .adm-stat:first-child {
+      grid-column: 1 / -1;
+    }
+    .adm-kpis .adm-stat strong {
+      font-size: 1.5rem;
+    }
+    .adm-hide-sm {
+      display: none;
+    }
+    .adm-table {
+      font-size: 0.84rem;
+    }
+    .adm-table td,
+    .adm-table th {
+      padding-inline: 4px;
+    }
+    .adm-box {
+      padding: 14px;
+    }
+  }
+  @media (max-width: 560px) {
+    .adm-month { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .adm-cal__day { min-height: 56px; }
+    .adm-cal__big { font-size: 0.95rem; }
+    .adm-cal__big small { display: none; }
+    .adm-row > summary { grid-template-columns: 60px minmax(0, 1fr) auto; padding: 10px 12px; }
+    .adm-cal__legend { font-size: 0.7rem; }
   }
 </style>

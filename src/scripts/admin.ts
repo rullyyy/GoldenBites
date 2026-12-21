@@ -221,9 +221,12 @@ export async function initAdmin() {
   const listEl = $('[data-list]');
   const gridEl = $('[data-grid]');
   const dayEl = $('[data-day]');
+  const monthSumEl = $('[data-month-sum]');
+  const metricsEl = $('[data-metrics]');
   const refreshBtn = $('[data-refresh]');
 
-  let tab: 'pedidos' | 'calendario' = location.hash === '#calendario' ? 'calendario' : 'pedidos';
+  let tab: 'pedidos' | 'calendario' | 'metricas' = (['calendario', 'metricas'] as const).find((t) => location.hash === `#${t}`) ?? 'pedidos';
+  let range = 'mes';
   let vista = 'activos';
   let month = todayHermosillo().slice(0, 7); // AAAA-MM
   let selected = todayHermosillo();
@@ -310,6 +313,8 @@ export async function initAdmin() {
     const byDay = new Map<string, Pedido[]>();
     for (const p of monthOrders) byDay.set(p.fecha, [...(byDay.get(p.fecha) ?? []), p]);
     const today = todayHermosillo();
+    const inMonth = monthOrders.filter((p) => p.fecha.slice(0, 7) === month);
+    const maxG = Math.max(1, ...[...byDay].filter(([d]) => d.slice(0, 7) === month).map(([, ps]) => ps.reduce((s, p) => s + cookieCount(p), 0)));
     const cells: string[] = [];
     for (const d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
       const iso = isoOf(d);
@@ -319,12 +324,23 @@ export async function initAdmin() {
         .filter(Boolean)
         .join(' ');
       cells.push(`
-        <button type="button" class="${cls}" data-date="${iso}" aria-pressed="${iso === selected}" aria-label="${longDay(iso)}: ${ps.length} pedidos">
+        <button type="button" class="${cls}" style="--heat:${(g / maxG).toFixed(2)}" data-date="${iso}" aria-pressed="${iso === selected}" aria-label="${longDay(iso)}: ${ps.length} pedidos, ${g} galletas">
           <span class="adm-cal__n">${d.getUTCDate()}</span>
-          ${ps.length ? `<span class="adm-cal__info"><b>${ps.length}</b><span> ped.</span><br />${g}<span> gall.</span></span>` : ''}
+          ${ps.length ? `<span class="adm-cal__big">${g}<small>🍪</small></span><span class="adm-cal__dots">${ps.slice(0, 10).map((p) => `<i class="st-${p.estado}"></i>`).join('')}</span>` : ''}
         </button>`);
     }
     gridEl.innerHTML = cells.join('');
+
+    // resumen del mes
+    const ventas = inMonth.reduce((s, p) => s + p.total, 0);
+    const gall = inMonth.reduce((s, p) => s + cookieCount(p), 0);
+    const porCobrar = inMonth.filter((p) => !p.pagado);
+    const pendientes = inMonth.filter((p) => ['nuevo', 'confirmado', 'horneando', 'listo'].includes(p.estado));
+    monthSumEl.innerHTML = `
+      <div class="adm-stat"><small>Pedidos</small><strong>${inMonth.length}</strong><span>${pendientes.length} por entregar</span></div>
+      <div class="adm-stat"><small>Galletas</small><strong>${gall}</strong><span>en el mes</span></div>
+      <div class="adm-stat"><small>Ventas</small><strong>${money(ventas)}</strong><span>sin cancelados</span></div>
+      <div class="adm-stat"><small>Por cobrar</small><strong>${money(porCobrar.reduce((s, p) => s + p.total, 0))}</strong><span>${porCobrar.length} sin marcar pagado</span></div>`;
     renderDay();
   }
 
@@ -332,6 +348,15 @@ export async function initAdmin() {
     const ps = monthOrders.filter((p) => p.fecha === selected);
     const bake = bakeList(ps);
     const total = bake.reduce((s, [, n]) => s + n, 0);
+    const maxN = Math.max(1, ...bake.map(([, n]) => n));
+    const boxes = new Map<string, number>();
+    for (const p of ps) for (const it of p.items) {
+      const k = it.kind === 'box' ? (boxById.get(it.boxId)?.name ?? 'Caja') : 'Sueltas';
+      boxes.set(k, (boxes.get(k) ?? 0) + 1);
+    }
+    const pick = ps.filter((p) => p.entrega !== 'A domicilio').length;
+    const paid = ps.filter((p) => p.pagado).length;
+    const open = new Set([...dayEl.querySelectorAll<HTMLDetailsElement>('details.adm-row[open]')].map((d) => d.dataset.folio));
     dayEl.innerHTML = `
       <div class="adm-bake">
         <h3>${longDay(selected)}</h3>
@@ -343,17 +368,161 @@ export async function initAdmin() {
               : 'Sin pedidos este día'
         }</p>
         ${
-          bake.length
-            ? `<ul>${bake
+          ps.length
+            ? `<div class="adm-daychips">
+                <span>🛍️ ${pick} pick-up</span><span>🛵 ${ps.length - pick} a domicilio</span>
+                <span>${money(ps.reduce((s, p) => s + p.total, 0))}</span><span>✓ ${paid}/${ps.length} pagados</span>
+              </div>
+              <h4>Por hornear</h4>
+              <ul>${bake
                 .map(([id, n]) => {
                   const c = cookieById.get(id);
-                  return `<li><img src="${c?.img ?? ''}" alt="" loading="lazy" /><span>${esc(c?.name ?? id)}</span><strong>${n}</strong></li>`;
+                  return `<li><img src="${c?.img ?? ''}" alt="" loading="lazy" /><span>${esc(c?.name ?? id)}</span><strong>${n}</strong><span class="adm-bar"><i style="width:${(n / maxN) * 100}%"></i></span></li>`;
                 })
-                .join('')}</ul>`
+                .join('')}</ul>
+              <h4>Para armar</h4>
+              <div class="adm-boxes">${[...boxes].map(([k, n]) => `<span>${n}× ${esc(k)}</span>`).join('')}</div>`
             : ''
         }
       </div>
-      <div class="adm-cards">${ps.map(card).join('')}</div>`;
+      <div class="adm-rows">${ps.map((p) => row(p, open.has(p.folio))).join('')}</div>`;
+  }
+
+  /** Renglón compacto del calendario; al abrirlo muestra la tarjeta completa. */
+  function row(p: Pedido, isOpen = false) {
+    const st = ESTADOS.find((s) => s.id === p.estado)!;
+    const resumen = p.items.map((it) => (it.kind === 'box' ? (boxById.get(it.boxId)?.name ?? 'Caja') : `${it.cookies.length} sueltas`)).join(' + ');
+    return `
+      <details class="adm-row st-${p.estado}" data-folio="${esc(p.folio)}" ${isOpen ? 'open' : ''}>
+        <summary>
+          <span class="adm-row__time">${p.hora ? hour12(p.hora) : 'Sin hora'}</span>
+          <span class="adm-row__who"><b>${esc(p.nombre)}</b><small>${p.entrega === 'A domicilio' ? '🛵' : '🛍️'} ${esc(resumen)}</small></span>
+          <span class="adm-row__end"><strong>${money(p.total)}</strong><span class="adm-pill">${st.label}</span>${p.pagado ? '<span class="adm-paidmark">✓ pagado</span>' : ''}</span>
+        </summary>
+        ${card(p)}
+      </details>`;
+  }
+
+  // ---------- métricas ----------
+  type Metrics = {
+    resumen: Record<string, number>;
+    galletas: { galleta: string; n: number; pedidos: number }[];
+    clientes: { nombre: string; telefono: string; pedidos: number; total: number; galletas: number; ultimo: string }[];
+    dias: { fecha: string; pedidos: number; ventas: number; galletas: number }[];
+    cajas: { caja: string; n: number }[];
+    pagos: { pago: string; n: number; total: number }[];
+  };
+  function rangeDates(): { from?: string; to?: string; label: string } {
+    const today = todayHermosillo();
+    const [y, m] = today.split('-').map(Number);
+    if (range === 'mes') return { from: `${today.slice(0, 7)}-01`, to: isoOf(new Date(Date.UTC(y, m, 0, 12))), label: 'este mes' };
+    if (range === 'pasado') {
+      const f = new Date(Date.UTC(y, m - 2, 1, 12));
+      return { from: isoOf(f), to: isoOf(new Date(Date.UTC(y, m - 1, 0, 12))), label: f.toLocaleDateString('es-MX', { month: 'long', timeZone: 'UTC' }) };
+    }
+    if (range === '30') return { from: isoOf(new Date(dayDate(today).getTime() - 29 * 864e5)), to: today, label: 'los últimos 30 días' };
+    return { label: 'todo el tiempo' };
+  }
+  async function loadMetrics() {
+    const r = rangeDates();
+    const qs = r.from ? `?from=${r.from}&to=${r.to}` : '';
+    const data = await api<Metrics>(`/api/admin/metrics${qs}`);
+    renderMetrics(data, r.label);
+  }
+  const hbars = (rows: { label: string; value: number; sub?: string; img?: string }[]) => {
+    const max = Math.max(1, ...rows.map((r) => r.value));
+    return `<ul class="adm-hbars">${rows
+      .map(
+        (r) => `<li class="${r.img ? '' : 'no-img'}">${r.img ? `<img src="${r.img}" alt="" loading="lazy" />` : ''}
+          <span class="lbl">${esc(r.label)}</span><span class="val">${r.value}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span>
+          <span class="track"><i style="width:${(r.value / max) * 100}%"></i></span></li>`,
+      )
+      .join('')}</ul>`;
+  };
+  function weeks(dias: Metrics['dias']) {
+    const w = new Map<string, { ventas: number; pedidos: number; galletas: number }>();
+    for (const d of dias) {
+      const dt = dayDate(d.fecha);
+      dt.setUTCDate(dt.getUTCDate() - ((dt.getUTCDay() + 6) % 7));
+      const k = isoOf(dt);
+      const cur = w.get(k) ?? { ventas: 0, pedidos: 0, galletas: 0 };
+      w.set(k, { ventas: cur.ventas + d.ventas, pedidos: cur.pedidos + d.pedidos, galletas: cur.galletas + (d.galletas ?? 0) });
+    }
+    // semanas sin ventas también aparecen (en cero), para no esconder huecos
+    const keys = [...w.keys()].sort();
+    if (keys.length) for (let d = dayDate(keys[0]); isoOf(d) <= keys[keys.length - 1]; d.setUTCDate(d.getUTCDate() + 7)) if (!w.has(isoOf(d))) w.set(isoOf(d), { ventas: 0, pedidos: 0, galletas: 0 });
+    return [...w].sort(([a], [b]) => a.localeCompare(b)).slice(-12);
+  }
+  function renderMetrics(m: Metrics, label: string) {
+    const r = m.resumen;
+    if (!r.pedidos) {
+      metricsEl.innerHTML = `<p class="adm-empty">Todavía no hay pedidos en ${esc(label)}.</p>`;
+      return;
+    }
+    const gTotal = m.galletas.reduce((s, g) => s + g.n, 0);
+    const ws = weeks(m.dias);
+    const maxW = Math.max(1, ...ws.map(([, v]) => v.ventas));
+    const shortDay = (iso: string) => dayDate(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+    const top = m.galletas[0];
+    metricsEl.innerHTML = `
+      <div class="adm-kpis">
+        <div class="adm-stat"><small>Ventas</small><strong>${money(r.ventas)}</strong><span>${esc(label)}</span></div>
+        <div class="adm-stat"><small>Pedidos</small><strong>${r.pedidos}</strong><span>${r.clientes} clientes</span></div>
+        <div class="adm-stat"><small>Ticket promedio</small><strong>${money(Math.round(r.ventas / r.pedidos))}</strong><span>por pedido</span></div>
+        <div class="adm-stat"><small>Galletas</small><strong>${gTotal}</strong><span>${(gTotal / r.pedidos).toFixed(1)} por pedido</span></div>
+        <div class="adm-stat"><small>Por cobrar</small><strong>${money(r.por_cobrar)}</strong><span>${r.sin_pagar} sin marcar pagado</span></div>
+      </div>
+      <div class="adm-chips">
+        <span>⭐ La favorita: ${esc(cookieById.get(top?.galleta)?.name ?? '—')}</span>
+        <span>🛵 ${Math.round((r.domicilio / r.pedidos) * 100)}% a domicilio</span>
+        <span>🏷️ ${r.con_codigo} con código · −${money(r.descuentos)}</span>
+        <span>🚚 ${money(r.envios)} de envíos</span>
+      </div>
+      <div class="adm-grid2">
+        <section class="adm-box">
+          <h3>Galletas más pedidas</h3>
+          <p>Cuántas se vendieron de cada sabor</p>
+          ${hbars(m.galletas.map((g) => ({ label: cookieById.get(g.galleta)?.name ?? g.galleta, value: g.n, sub: `${Math.round((g.n / gTotal) * 100)}%`, img: cookieById.get(g.galleta)?.img })))}
+        </section>
+        <section class="adm-box">
+          <h3>Ventas por semana</h3>
+          <p>Por día de entrega · pasa el dedo o el mouse por cada barra</p>
+          <div class="adm-weeks">${ws
+            .map(([k, v]) => {
+              const h = Math.max(2, (v.ventas / maxW) * 100);
+              return `<div class="adm-week ${v.ventas === maxW ? 'is-max' : ''}" tabindex="0" style="--h:${h}%" data-tip="Semana del ${shortDay(k)}&#10;${money(v.ventas)} · ${v.pedidos} ped. · ${v.galletas} gall." aria-label="Semana del ${shortDay(k)}: ${money(v.ventas)}, ${v.pedidos} pedidos">
+                ${v.ventas === maxW ? `<b>${money(v.ventas)}</b>` : ''}<i style="height:${h}%"></i></div>`;
+            })
+            .join('')}</div>
+          <div class="adm-weeklbl">${ws.map(([k]) => `<span>${shortDay(k)}</span>`).join('')}</div>
+        </section>
+        <section class="adm-box adm-wide">
+          <h3>Clientes que más piden</h3>
+          <p>Ordenados por lo que han gastado</p>
+          <table class="adm-table">
+            <thead><tr><th></th><th>Cliente</th><th class="num">Pedidos</th><th class="num adm-hide-sm">Galletas</th><th class="num">Total</th><th></th></tr></thead>
+            <tbody>${m.clientes
+              .map((c, i) => {
+                const ph = c.telefono.replace(/\D/g, '');
+                return `<tr><td><span class="adm-rank">${i + 1}</span></td>
+                  <td><b>${esc(c.nombre)}</b><small>Último: ${shortDay(c.ultimo)}</small></td>
+                  <td class="num">${c.pedidos}</td><td class="num adm-hide-sm">${c.galletas ?? 0}</td><td class="num"><b>${money(c.total)}</b></td>
+                  <td class="num"><a href="https://wa.me/${ph.length === 10 ? '52' + ph : ph}" target="_blank" rel="noopener">WhatsApp</a></td></tr>`;
+              })
+              .join('')}</tbody>
+          </table>
+        </section>
+        <section class="adm-box">
+          <h3>Cajas</h3>
+          <p>Qué tamaño eligen</p>
+          ${hbars(m.cajas.map((c) => ({ label: c.caja === 'loose' ? 'Sueltas' : (boxById.get(c.caja)?.name ?? c.caja), value: c.n })))}
+        </section>
+        <section class="adm-box">
+          <h3>Forma de pago</h3>
+          <p>Pedidos y monto</p>
+          ${hbars(m.pagos.map((p) => ({ label: p.pago, value: p.n, sub: money(p.total) })))}
+        </section>
+      </div>`;
   }
 
   // ---------- cambios a un pedido ----------
@@ -365,7 +534,8 @@ export async function initAdmin() {
       cache.set(folio, pedido);
       monthOrders = monthOrders.map((p) => (p.folio === folio ? pedido : p));
       // la tarjeta se redibuja en su lugar; si ya no corresponde a la vista, se recarga la lista
-      root!.querySelectorAll<HTMLElement>(`.adm-card[data-folio="${CSS.escape(folio)}"]`).forEach((c) => (c.outerHTML = card(pedido)));
+      if (tab === 'calendario') renderMonth();
+      else root!.querySelectorAll<HTMLElement>(`.adm-card[data-folio="${CSS.escape(folio)}"]`).forEach((c) => (c.outerHTML = card(pedido)));
       showAlert('');
       if (body.estado && tab === 'pedidos') setTimeout(() => refresh(), 900);
     } catch (e) {
@@ -390,6 +560,12 @@ export async function initAdmin() {
     if (vistaBtn) {
       vista = vistaBtn.dataset.vista!;
       root!.querySelectorAll('[data-vista]').forEach((b) => b.setAttribute('aria-pressed', String(b === vistaBtn)));
+      return void refresh();
+    }
+    const rangeBtn = t.closest<HTMLElement>('[data-range]');
+    if (rangeBtn) {
+      range = rangeBtn.dataset.range!;
+      root!.querySelectorAll('[data-range]').forEach((b) => b.setAttribute('aria-pressed', String(b === rangeBtn)));
       return void refresh();
     }
     const monthBtn = t.closest<HTMLElement>('[data-month]');
@@ -437,7 +613,7 @@ export async function initAdmin() {
     tab = next;
     root!.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String((b as HTMLElement).dataset.tab === tab)));
     root!.querySelectorAll<HTMLElement>('[data-view]').forEach((v) => (v.hidden = v.dataset.view !== tab));
-    history.replaceState(null, '', tab === 'calendario' ? '#calendario' : location.pathname);
+    history.replaceState(null, '', tab === 'pedidos' ? location.pathname : `#${tab}`);
     refresh();
   }
 
@@ -447,7 +623,7 @@ export async function initAdmin() {
     busy = true;
     refreshBtn.classList.add('is-busy');
     try {
-      await (tab === 'pedidos' ? loadList() : loadMonth());
+      await (tab === 'pedidos' ? loadList() : tab === 'calendario' ? loadMonth() : loadMetrics());
       showAlert('');
     } catch (e) {
       showAlert((e as Error).message);
