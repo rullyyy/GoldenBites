@@ -8,6 +8,7 @@ import { boxes, cookies, shipping } from '../data/menu';
 import { isVacationDay } from '../data/vacation';
 import { todayHermosillo } from '../data/discounts';
 import { nivelDe } from '../data/loyalty';
+import { clubIcons } from '../data/clubIcons';
 
 type Item = { kind: 'box'; boxId: string; cookies: string[] } | { kind: 'loose'; cookies: string[] };
 type Estado = 'nuevo' | 'confirmado' | 'horneando' | 'listo' | 'entregado' | 'cancelado';
@@ -526,8 +527,8 @@ export async function initAdmin() {
           ${
             p.club_token
               ? `<a class="sh-club" href="/tarjeta/?t=${esc(p.club_token)}" target="_blank" rel="noopener">
-                  <span>${nivelDe(p.club_nivel ?? 1).emoji}</span>
-                  <span><small>Golden Club · Nivel ${p.club_nivel} · ${esc(nivelDe(p.club_nivel ?? 1).nombre)}</small><b>${p.club_sellos} de ${nivelDe(p.club_nivel ?? 1).meta} sellos · siguiente: ${esc(nivelDe(p.club_nivel ?? 1).premioNombre)}</b></span>
+                  <span class="sh-club__icon">${clubIcons[nivelDe(p.club_nivel ?? 1).icono]}</span>
+                  <span><small>Golden Club · Nivel ${esc(nivelDe(p.club_nivel ?? 1).nombre)}</small><b>${p.club_sellos} de ${nivelDe(p.club_nivel ?? 1).meta} sellos · siguiente: ${esc(nivelDe(p.club_nivel ?? 1).premioNombre)}</b></span>
                   <span>→</span>
                 </a>`
               : ''

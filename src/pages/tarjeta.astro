@@ -16,17 +16,19 @@ import { club } from '../data/loyalty';
 
     <article class="gc-card" data-view hidden>
       <header class="gc-card__head">
+        <span class="gc-card__icon" data-level-icon></span>
         <div>
           <small>{club.nombre}</small>
           <h1 data-name></h1>
+          <span class="gc-level" data-level></span>
         </div>
-        <span class="gc-level" data-level></span>
       </header>
 
       <div class="gc-progress">
         <p class="gc-progress__title" data-title></p>
         <div class="gc-stamps" data-stamps aria-hidden="true"></div>
         <p class="gc-progress__sub" data-sub></p>
+        <p class="gc-progress__how" data-how></p>
       </div>
 
       <div class="gc-prizes" data-prizes hidden></div>
@@ -42,13 +44,13 @@ import { club } from '../data/loyalty';
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="#4285F4" d="M3 7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v1H3z" /><path fill="#34A853" d="M3 9h18v3H3z" /><path fill="#FBBC04" d="M3 13h18v3H3z" /><path fill="#EA4335" d="M3 17h18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z" /></svg>
         Guardar en Google Wallet
       </a>
-      <button type="button" class="gc-btn" data-save>📲 Guardar en mi pantalla de inicio</button>
-      <a class="gc-btn gc-btn--pink" href="/pedido">🍪 Hacer un pedido</a>
+      <button type="button" class="gc-btn" data-save>Guardar en mi pantalla de inicio</button>
+      <a class="gc-btn gc-btn--pink" href="/pedido">Hacer un pedido</a>
     </div>
 
     <section class="gc-ladder" data-ladder-wrap hidden>
       <h2>Cómo funciona</h2>
-      <p>Cada pedido suma un sello. Al llenar tu nivel ganas su caja de regalo y subes al siguiente.</p>
+      <p>Cada pedido suma un sello. Al completar los sellos de tu nivel, ganarás tu cajita de regalo Golden Bites. Continúa para subir al siguiente nivel.</p>
       <ol data-ladder></ol>
     </section>
 
@@ -58,6 +60,7 @@ import { club } from '../data/loyalty';
 
 <script>
   import qrcode from 'qrcode-generator';
+  import { clubIcons, type ClubIcon } from '../data/clubIcons';
 
   type View = {
     club: string;
@@ -65,14 +68,15 @@ import { club } from '../data/loyalty';
     nombre: string;
     nivel: number;
     nivelNombre: string;
-    emoji: string;
+    icono: ClubIcon;
+    ultimo: boolean;
     sellos: number;
     meta: number;
     faltan: number;
     siguientePremio: string;
     total: number;
     premios: { codigo: string; caja: string }[];
-    niveles: { n: number; nombre: string; meta: number; premio: string; emoji: string }[];
+    niveles: { n: number; nombre: string; meta: number; premio: string; icono: ClubIcon }[];
     googleWallet: boolean;
   };
   const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
@@ -94,11 +98,13 @@ import { club } from '../data/loyalty';
     msg.hidden = true;
     $('[data-view]').hidden = $('[data-actions]').hidden = $('[data-ladder-wrap]').hidden = false;
     $('[data-name]').textContent = v.nombre ? `¡Hola, ${v.nombre}!` : '¡Hola!';
-    $('[data-level]').textContent = `${v.emoji} Nivel ${v.nivel} · ${v.nivelNombre}`;
+    $('[data-level]').textContent = v.nivelNombre;
+    $('[data-level-icon]').innerHTML = clubIcons[v.icono];
+    $('[data-how]').textContent = `Al completar tus ${v.meta} sellos, ganarás tu cajita de regalo Golden Bites (${v.siguientePremio}). ${v.ultimo ? 'Cada vez que llenes tu tarjeta ganas otra.' : 'Continúa para subir al siguiente nivel.'}`;
     $('[data-title]').textContent = v.faltan === 1 ? `¡Te falta 1 sello para tu ${v.siguientePremio}!` : `${v.sellos} de ${v.meta} sellos`;
     $('[data-sub]').textContent = v.faltan === 1 ? `${v.sellos} de ${v.meta} sellos` : `Te faltan ${v.faltan} para tu ${v.siguientePremio} de regalo`;
     $('[data-stamps]').innerHTML = Array.from({ length: v.meta }, (_, i) =>
-      `<span class="${i < v.sellos ? 'on' : ''} ${i === v.meta - 1 ? 'gift' : ''}" style="--i:${i}">${i < v.sellos ? '🍪' : i === v.meta - 1 ? '🎁' : ''}</span>`,
+      `<span class="${i < v.sellos ? 'on' : ''} ${i === v.meta - 1 ? 'gift' : ''}" style="--i:${i}">${i < v.sellos ? clubIcons.sello : i === v.meta - 1 ? clubIcons.regalo : ''}</span>`,
     ).join('');
 
     const prizes = $('[data-prizes]');
@@ -106,7 +112,7 @@ import { club } from '../data/loyalty';
     prizes.innerHTML = v.premios
       .map(
         (p) => `<div class="gc-prize">
-          <span class="gc-prize__icon">🎁</span>
+          <span class="gc-prize__icon">${clubIcons.regalo}</span>
           <div><b>${esc(p.caja)} de regalo</b><small>Escribe este código en el paso 3 de tu pedido</small><code>${esc(p.codigo)}</code></div>
           <button type="button" data-copy="${esc(p.codigo)}">Copiar</button>
         </div>`,
@@ -123,7 +129,7 @@ import { club } from '../data/loyalty';
     gw.href = `/api/club/google?t=${encodeURIComponent(v.token)}`;
 
     $('[data-ladder]').innerHTML = v.niveles
-      .map((n) => `<li class="${n.n === v.nivel ? 'is-now' : n.n < v.nivel ? 'is-done' : ''}"><span>${n.emoji}</span><b>${esc(n.nombre)}</b><small>${n.meta} sellos → ${esc(n.premio)}</small></li>`)
+      .map((n) => `<li class="${n.n === v.nivel ? 'is-now' : n.n < v.nivel ? 'is-done' : ''}"><span class="gc-ladder__icon">${clubIcons[n.icono]}</span><b>${esc(n.nombre)}</b><small>${n.meta} sellos → ${esc(n.premio)}</small></li>`)
       .join('');
   }
 
@@ -196,9 +202,22 @@ import { club } from '../data/loyalty';
   }
   .gc-card__head {
     display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 10px;
+    align-items: center;
+    gap: 14px;
+  }
+  .gc-card__icon {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 72px;
+    height: 72px;
+    border-radius: 22px;
+    background: rgba(255, 253, 247, 0.08);
+    box-shadow: inset 0 0 0 1px rgba(233, 207, 152, 0.25);
+  }
+  .gc-card__icon svg {
+    width: 58px;
+    height: 58px;
   }
   .gc-card__head small {
     font-size: 0.72rem;
@@ -214,8 +233,9 @@ import { club } from '../data/loyalty';
     line-height: 1.1;
   }
   .gc-level {
-    flex-shrink: 0;
-    padding: 6px 12px;
+    display: inline-block;
+    margin-top: 6px;
+    padding: 5px 12px;
     border-radius: 999px;
     background: var(--gold);
     color: #fff;
@@ -249,9 +269,25 @@ import { club } from '../data/loyalty';
   .gc-stamps span.gift {
     border-color: var(--gold);
   }
+  .gc-stamps svg {
+    width: 78%;
+    height: 78%;
+  }
+  .gc-stamps span.gift:not(.on) svg {
+    opacity: 0.75;
+  }
+  .gc-progress__how {
+    margin: 10px 0 0;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: rgba(255, 253, 247, 0.08);
+    color: var(--cream);
+    font-size: 0.88rem;
+    line-height: 1.45;
+  }
   .gc-stamps span.on {
     border: 0;
-    background: var(--gold);
+    background: rgba(233, 207, 152, 0.22);
     box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.15);
     animation: gc-stamp 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
     animation-delay: calc(var(--i) * 70ms);
@@ -273,8 +309,10 @@ import { club } from '../data/loyalty';
     background: var(--cream);
     color: var(--cocoa);
   }
-  .gc-prize__icon {
-    font-size: 1.8rem;
+  .gc-prize__icon svg {
+    display: block;
+    width: 40px;
+    height: 40px;
   }
   .gc-prize b,
   .gc-prize small {
@@ -379,16 +417,21 @@ import { club } from '../data/loyalty';
   }
   .gc-ladder li {
     display: grid;
-    grid-template-columns: 32px minmax(0, 1fr);
+    grid-template-columns: 36px minmax(0, 1fr);
     align-items: center;
     column-gap: 10px;
     padding: 10px 12px;
     border-radius: 14px;
     background: var(--cream);
   }
-  .gc-ladder li span {
+  .gc-ladder__icon {
     grid-row: span 2;
-    font-size: 1.4rem;
+    display: grid;
+    place-items: center;
+  }
+  .gc-ladder__icon svg {
+    width: 32px;
+    height: 32px;
   }
   .gc-ladder li small {
     color: var(--cocoa-soft);

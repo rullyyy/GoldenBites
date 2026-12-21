@@ -156,7 +156,7 @@ export const onRequestPost = async ({ request, env, waitUntil }: { request: Requ
   const card = env.GB_DB ? await ensureCard(env.GB_DB, order.customer.telefono, order.customer.nombre, order.customer.email).catch((e) => (console.error('club card failed', e), null)) : null;
   const preview = card ? previewAfterStamp(card) : null;
   const clubInfo = card && preview
-    ? { url: cardUrl(origin, card.token), nivel: preview.nivel, nivelNombre: nivelDe(preview.nivel).nombre, sellos: preview.sellos, meta: nivelDe(preview.nivel).meta, gano: preview.gano?.premioNombre ?? '' }
+    ? { url: cardUrl(origin, card.token), nivel: preview.nivel, nivelNombre: `Nivel ${nivelDe(preview.nivel).nombre}`, sellos: preview.sellos, meta: nivelDe(preview.nivel).meta, gano: preview.gano?.premioNombre ?? '' }
     : undefined;
 
   const owner = ownerEmail(order, origin);

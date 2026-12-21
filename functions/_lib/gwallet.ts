@@ -58,10 +58,10 @@ function loyaltyObject(env: WalletEnv, v: CardView, origin: string) {
     accountName: v.nombre,
     accountId: v.token.slice(0, 8).toUpperCase(),
     loyaltyPoints: { label: 'Sellos', balance: { string: `${v.sellos} de ${v.meta}` } },
-    secondaryLoyaltyPoints: { label: 'Nivel', balance: { string: `${v.emoji} ${v.nivelNombre}` } },
+    secondaryLoyaltyPoints: { label: 'Nivel', balance: { string: v.nivelNombre } },
     barcode: { type: 'QR_CODE', value: `${origin}/tarjeta/?t=${v.token}`, alternateText: 'Golden Club' },
     textModulesData: [
-      { id: 'siguiente', header: 'Siguiente premio', body: `${v.siguientePremio} · te faltan ${v.faltan} ${v.faltan === 1 ? 'sello' : 'sellos'}` },
+      { id: 'siguiente', header: 'Siguiente premio', body: `Al completar tus ${v.meta} sellos, ganarás tu cajita de regalo Golden Bites (${v.siguientePremio}). Te ${v.faltan === 1 ? 'falta 1 sello' : `faltan ${v.faltan} sellos`}.` },
       ...(v.premios.length ? [{ id: 'premios', header: 'Premios por usar', body: v.premios.map((p) => `${p.caja}: ${p.codigo}`).join('\n') }] : []),
     ],
     linksModuleData: { uris: [{ id: 'tarjeta', uri: `${origin}/tarjeta/?t=${v.token}`, description: 'Ver mi tarjeta' }, { id: 'pedir', uri: `${origin}/pedido`, description: 'Hacer un pedido' }] },

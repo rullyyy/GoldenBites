@@ -242,6 +242,7 @@ const back = resumeLabel();
           <p class="done__gift" data-t-gift hidden></p>
           <a class="done__club" data-t-club hidden target="_blank" rel="noopener">
             <small>Golden Club · tu tarjeta de lealtad</small>
+            <span class="done__how">Al completar tus sellos, ganarás tu cajita de regalo Golden Bites.</span>
             <b data-t-club-title></b>
             <span class="done__dots" data-t-club-dots aria-hidden="true"></span>
             <span class="done__cta">Ver y guardar mi tarjeta →</span>
@@ -1236,13 +1237,23 @@ const back = resumeLabel();
     margin: 2px 0;
   }
   .done__dots :global(i) {
-    width: 16px;
-    height: 16px;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
     border-radius: 999px;
-    background: rgba(59, 36, 24, 0.12);
+    background: rgba(59, 36, 24, 0.1);
+  }
+  .done__dots :global(i svg) {
+    width: 20px;
+    height: 20px;
   }
   .done__dots :global(i.on) {
-    background: var(--gold);
+    background: transparent;
+  }
+  .done__how {
+    font-size: 0.8rem;
+    color: var(--cocoa-soft);
   }
   .done__cta {
     font-weight: 800;

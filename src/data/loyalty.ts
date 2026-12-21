@@ -9,21 +9,23 @@
  *
  * Para cambiar la escalera, edita `niveles`.
  */
-export type Nivel = { n: number; nombre: string; meta: number; premio: string; premioNombre: string; emoji: string };
+export type Nivel = { n: number; nombre: string; meta: number; premio: string; premioNombre: string; icono: 'masita' | 'migajita' | 'galletita' | 'golden' };
 
 export const club = {
   nombre: 'Golden Club',
   /** sellos de regalo para quienes ya habían pedido antes de lanzar el club (se dan una sola vez) */
   cortesiaIniciales: 1,
   niveles: [
-    { n: 1, nombre: 'Masita', meta: 4, premio: 'box3', premioNombre: 'Box 3', emoji: '🥣' },
-    { n: 2, nombre: 'Migajita', meta: 7, premio: 'box4', premioNombre: 'Box 4', emoji: '✨' },
-    { n: 3, nombre: 'Galletita', meta: 9, premio: 'box6', premioNombre: 'Box 6', emoji: '🍪' },
-    { n: 4, nombre: 'Golden', meta: 12, premio: 'party', premioNombre: 'Party Box', emoji: '👑' },
+    { n: 1, nombre: 'Masita', meta: 4, premio: 'box3', premioNombre: 'Box 3', icono: 'masita' },
+    { n: 2, nombre: 'Migajita', meta: 7, premio: 'box4', premioNombre: 'Box 4', icono: 'migajita' },
+    { n: 3, nombre: 'Galletita', meta: 9, premio: 'box6', premioNombre: 'Box 6', icono: 'galletita' },
+    { n: 4, nombre: 'Golden', meta: 12, premio: 'party', premioNombre: 'Party Box', icono: 'golden' },
   ] as Nivel[],
 };
 
 export const nivelDe = (n: number) => club.niveles[Math.min(Math.max(n, 1), club.niveles.length) - 1];
+/** "Nivel Masita" */
+export const nivelLabel = (n: number) => `Nivel ${nivelDe(n).nombre}`;
 
 /** Celular → últimos 10 dígitos. El número del negocio nunca tiene tarjeta. */
 export const tel10Of = (telefono: string) => telefono.replace(/\D/g, '').slice(-10);

@@ -122,15 +122,16 @@ export async function cardView(db: D1Like, card: Tarjeta) {
     token: card.token,
     nombre: card.nombre.split(/\s+/)[0] ?? '',
     nivel: lv.n,
-    nivelNombre: lv.nombre,
-    emoji: lv.emoji,
+    nivelNombre: `Nivel ${lv.nombre}`,
+    icono: lv.icono,
+    ultimo: lv.n === club.niveles.length,
     sellos: card.sellos,
     meta: lv.meta,
     faltan: lv.meta - card.sellos,
     siguientePremio: lv.premioNombre,
     total: card.total,
     premios: premios.map((p) => ({ codigo: p.codigo, caja: nivelDe(p.nivel).premioNombre })),
-    niveles: club.niveles.map((n) => ({ n: n.n, nombre: n.nombre, meta: n.meta, premio: n.premioNombre, emoji: n.emoji })),
+    niveles: club.niveles.map((n) => ({ n: n.n, nombre: `Nivel ${n.nombre}`, meta: n.meta, premio: n.premioNombre, icono: n.icono })),
   };
 }
 export type CardView = Awaited<ReturnType<typeof cardView>>;
