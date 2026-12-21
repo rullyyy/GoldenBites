@@ -153,6 +153,7 @@ export async function backfill(db: D1Like, now = new Date()) {
     byTel.set(t, [...(byTel.get(t) ?? []), o]);
   }
   const out: { nombre: string; sellos: number; nivel: number; premios: number }[] = [];
+  const fixed = await fixCourtesy(db, now);
   for (const [tel10, list] of byTel) {
     const last = list[list.length - 1];
     let card = await ensureCard(db, last.telefono, last.nombre, last.email, now);
@@ -172,5 +173,26 @@ export async function backfill(db: D1Like, now = new Date()) {
     }
     out.push({ nombre: card.nombre, sellos: card.sellos, nivel: card.nivel, premios: ganados });
   }
-  return out;
+  return { clientes: out, ajustadas: fixed };
+}
+
+/**
+ * Si una tarjeta recibió más sellos de cortesía de los que marca `club.cortesiaIniciales`
+ * (porque la regla cambió después de activarla), le quita la diferencia. Solo baja los sellos del
+ * nivel actual y nunca de 0.
+ */
+async function fixCourtesy(db: D1Like, now: Date) {
+  const { results } = await db
+    .prepare(`SELECT tel10, SUM(cambio) AS dado FROM tarjeta_movs WHERE tipo IN ('cortesia', 'cortesia-ajuste') GROUP BY tel10 HAVING SUM(cambio) > ?`)
+    .bind(club.cortesiaIniciales)
+    .all<{ tel10: string; dado: number }>();
+  const fecha = now.toISOString();
+  for (const r of results) {
+    const extra = r.dado - club.cortesiaIniciales;
+    await db.batch([
+      db.prepare('UPDATE tarjetas SET sellos = MAX(sellos - ?, 0), total = MAX(total - ?, 0), actualizado = ? WHERE tel10 = ?').bind(extra, extra, fecha, r.tel10),
+      db.prepare('INSERT INTO tarjeta_movs (tel10, fecha, tipo, folio, cambio, detalle) VALUES (?, ?, ?, ?, ?, ?)').bind(r.tel10, fecha, 'cortesia-ajuste', '', -extra, 'la cortesía cambió'),
+    ]);
+  }
+  return results.length;
 }

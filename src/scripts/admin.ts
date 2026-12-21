@@ -775,15 +775,19 @@ export async function initAdmin() {
       if (t.closest('[data-club-backfill]')) {
         const ok = await ask({
           title: 'Activar Golden Club',
-          text: 'Cada cliente que ya pidió recibe 1 sello por pedido más 2 de cortesía (una sola vez). Si ya se activó antes, no se duplica.',
+          text: 'Cada cliente que ya pidió recibe 1 sello por pedido más 1 de cortesía (una sola vez). Si ya se activó antes, no se duplica y se corrige la cortesía.',
           yes: 'Activar',
           icon: '🍪',
         });
         if (!ok) return;
         try {
-          const { clientes } = await api<{ clientes: { nombre: string; sellos: number; nivel: number; premios: number }[] }>('/api/admin/club', { method: 'POST' });
+          const { clientes, ajustadas } = await api<{ clientes: { nombre: string; sellos: number; nivel: number; premios: number }[]; ajustadas: number }>('/api/admin/club', { method: 'POST' });
           const gan = clientes.reduce((s, c) => s + c.premios, 0);
-          toast(clientes.length ? `${clientes.length} tarjetas listas` : 'Ya estaban todas activas', clientes.length ? `${gan ? `${gan} premios ganados · ` : ''}se ven en el detalle de cada pedido` : '', { icon: '🍪' });
+          toast(
+            clientes.length ? `${clientes.length} tarjetas listas` : ajustadas ? `${ajustadas} tarjetas corregidas` : 'Ya estaban todas activas',
+            [ajustadas && clientes.length ? `${ajustadas} corregidas` : '', gan ? `${gan} premios ganados` : '', clientes.length ? 'se ven en el detalle de cada pedido' : ''].filter(Boolean).join(' · '),
+            { icon: '🍪' },
+          );
           refresh();
         } catch (err) {
           toast('No se pudo activar', (err as Error).message, { icon: '!', error: true });

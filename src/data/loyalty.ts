@@ -14,12 +14,12 @@ export type Nivel = { n: number; nombre: string; meta: number; premio: string; p
 export const club = {
   nombre: 'Golden Club',
   /** sellos de regalo para quienes ya habían pedido antes de lanzar el club (se dan una sola vez) */
-  cortesiaIniciales: 2,
+  cortesiaIniciales: 1,
   niveles: [
-    { n: 1, nombre: 'Fan', meta: 5, premio: 'box3', premioNombre: 'Box 3', emoji: '🍪' },
-    { n: 2, nombre: 'Golden', meta: 6, premio: 'box4', premioNombre: 'Box 4', emoji: '⭐' },
-    { n: 3, nombre: 'Gold Lover', meta: 8, premio: 'box6', premioNombre: 'Box 6', emoji: '💛' },
-    { n: 4, nombre: 'Leyenda', meta: 10, premio: 'party', premioNombre: 'Party Box', emoji: '👑' },
+    { n: 1, nombre: 'Masita', meta: 4, premio: 'box3', premioNombre: 'Box 3', emoji: '🥣' },
+    { n: 2, nombre: 'Migajita', meta: 7, premio: 'box4', premioNombre: 'Box 4', emoji: '✨' },
+    { n: 3, nombre: 'Galletita', meta: 9, premio: 'box6', premioNombre: 'Box 6', emoji: '🍪' },
+    { n: 4, nombre: 'Golden', meta: 12, premio: 'party', premioNombre: 'Party Box', emoji: '👑' },
   ] as Nivel[],
 };
 

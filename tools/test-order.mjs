@@ -369,14 +369,15 @@ check(sent[1]?.body.replyTo?.email === 'goldenbites.hmo@gmail.com', 'brevo: si e
 // --- Golden Club (src/data/loyalty.ts) ---
 {
   const L = await import(pathToFileURL('tools/out/loyalty.mjs').href + `?t=${Date.now()}`);
-  let s = L.addStamps({ nivel: 1, sellos: 0 }, 3);
-  check(s.nivel === 1 && s.sellos === 3 && !s.premios.length, 'club: cliente de antes = 1 pedido + 2 cortesía = 3 de 5');
-  s = L.addStamps({ nivel: 1, sellos: 4 }, 1);
-  check(s.nivel === 2 && s.sellos === 0 && s.premios[0].premio === 'box3', 'club: 5.º sello gana Box 3 y pasa a nivel 2 en 0');
-  s = L.addStamps({ nivel: 2, sellos: 5 }, 1);
-  check(s.nivel === 3 && s.premios[0].premio === 'box4', 'club: nivel 2 con 6 sellos gana Box 4');
-  s = L.addStamps({ nivel: 4, sellos: 9 }, 1);
-  check(s.nivel === 4 && s.sellos === 0 && s.premios[0].premio === 'party', 'club: el último nivel se repite (Party Box)');
+  check(L.club.niveles.map((n) => n.meta).join() === '4,7,9,12' && L.club.niveles.map((n) => n.nombre).join() === 'Masita,Migajita,Galletita,Golden', 'club: escalera Masita 4 · Migajita 7 · Galletita 9 · Golden 12');
+  let s = L.addStamps({ nivel: 1, sellos: 0 }, 1 + L.club.cortesiaIniciales);
+  check(s.nivel === 1 && s.sellos === 2 && !s.premios.length, 'club: cliente de antes = 1 pedido + 1 cortesía = 2 de 4');
+  s = L.addStamps({ nivel: 1, sellos: 3 }, 1);
+  check(s.nivel === 2 && s.sellos === 0 && s.premios[0].premio === 'box3', 'club: 4.º sello gana Box 3 y pasa a Migajita en 0');
+  s = L.addStamps({ nivel: 2, sellos: 6 }, 1);
+  check(s.nivel === 3 && s.premios[0].premio === 'box4', 'club: Migajita con 7 sellos gana Box 4');
+  s = L.addStamps({ nivel: 4, sellos: 11 }, 1);
+  check(s.nivel === 4 && s.sellos === 0 && s.premios[0].premio === 'party', 'club: Golden con 12 gana Party Box y se repite');
   s = L.addStamps({ nivel: 1, sellos: 0 }, 12);
   check(s.nivel === 3 && s.sellos === 1 && s.premios.length === 2, 'club: muchos sellos de golpe dan varios premios');
   check(L.removeStamp({ nivel: 2, sellos: 0 }).sellos === 0, 'club: quitar un sello nunca baja de 0');

@@ -5,6 +5,5 @@ import { json } from '../../_lib/http';
 
 export const onRequestPost = async ({ env }: { env: OrdersEnv }) => {
   if (!env.GB_DB) return json({ ok: false, error: 'Falta conectar la base de datos (GB_DB).' }, 503);
-  const clientes = await backfill(env.GB_DB);
-  return json({ ok: true, clientes });
+  return json({ ok: true, ...(await backfill(env.GB_DB)) });
 };
