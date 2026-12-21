@@ -1,21 +1,14 @@
 /**
- * Íconos del Golden Club (SVG con los colores de la marca), en vez de emojis.
- *   masita     bolita de masa con chispas
- *   migajita   pedacitos de galleta
- *   galletita  galleta completa
- *   golden     galleta dorada con corona
- *   sello      galleta pequeña para los sellos de la tarjeta
- *   regalo     cajita de regalo Golden Bites
+ * Íconos del Golden Club (imágenes en public/club/, hechas para la marca).
+ *   masita · migajita · galletita · golden   un ícono por nivel
+ *   sello                                    galleta de los sellos de la tarjeta
+ *   regalo                                   cajita de regalo Golden Bites
  */
-const chip = '#4a2c1b';
+const names = ['masita', 'migajita', 'galletita', 'golden', 'sello', 'regalo'] as const;
+export type ClubIcon = (typeof names)[number];
 
-export const clubIcons = {
-  masita: `<svg viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="41" rx="15" ry="2.6" fill="#3b2418" opacity=".14"/><path d="M8 32.5C8 23 15 14.5 24 14.5S40 23 40 32.5C40 37.5 33 40 24 40S8 37.5 8 32.5Z" fill="#f2dcb2"/><path d="M8 32.5C8 37.5 15 40 24 40s16-2.5 16-7.5c-3 3-9 4-16 4s-13-1-16-4Z" fill="#e3c592"/><path d="M13 28.5c1.4-5.4 5.6-9.6 10.5-10" fill="none" stroke="#fff8e8" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="19.5" cy="28" rx="2.3" ry="2" fill="${chip}"/><ellipse cx="29" cy="24.5" rx="2.1" ry="1.8" fill="${chip}"/><ellipse cx="31.5" cy="32.5" rx="2.4" ry="2" fill="${chip}"/><ellipse cx="22.5" cy="35" rx="1.9" ry="1.6" fill="${chip}"/></svg>`,
-  migajita: `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6.5 29.5 15 20.5l8.5 3.5-1.5 10.5-10.5 2Z" fill="#d9a55b"/><path d="m15 20.5 8.5 3.5-1.5 2.5-7-3Z" fill="#c98f45"/><path d="m26 13 10.5 2 3 9.5-8.5 5-7.5-6.5Z" fill="#dcab63"/><path d="m31 29.5 8.5-5-1 3-7 4.5Z" fill="#c98f45"/><path d="m26.5 33 8.5-2 5 6.5-4 5-8.5-1Z" fill="#e2b46e"/><circle cx="14" cy="28.5" r="1.8" fill="${chip}"/><circle cx="18.5" cy="32" r="1.3" fill="${chip}"/><circle cx="31" cy="20.5" r="1.9" fill="${chip}"/><circle cx="33" cy="37" r="1.6" fill="${chip}"/><circle cx="11.5" cy="16" r="1.4" fill="#c98f45"/><circle cx="21" cy="41.5" r="1.2" fill="#c98f45"/><circle cx="42" cy="28.5" r="1.1" fill="#c98f45"/><circle cx="23" cy="10" r="1" fill="#c98f45"/></svg>`,
-  galletita: `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="25" r="17.5" fill="#c08440"/><circle cx="24" cy="24" r="16" fill="#d9a55b"/><path d="M12.5 19.5a13 13 0 0 1 9.5-7.4" fill="none" stroke="#f2cb8a" stroke-width="2.6" stroke-linecap="round"/><path d="M17 21.5c.6-1.8 3-2.2 4-.6.8 1.4-.4 3-2.1 3-1.4 0-2.4-1-1.9-2.4Z" fill="${chip}"/><path d="M27.5 16.5c1.2-1.2 3.4-.6 3.6 1 .2 1.7-1.6 2.6-3 1.9-1-.6-1.4-2-.6-2.9Z" fill="${chip}"/><path d="M29 27.5c1-1.4 3.4-1.2 3.9.4.6 1.8-1.2 3.2-2.9 2.6-1.3-.5-1.8-1.9-1-3Z" fill="${chip}"/><path d="M18.5 30.5c1-1 2.8-.6 3 .8.2 1.4-1.2 2.3-2.4 1.8-1-.4-1.3-1.8-.6-2.6Z" fill="${chip}"/><circle cx="24.5" cy="23.5" r="1.3" fill="${chip}"/><circle cx="34" cy="22" r="1" fill="${chip}"/></svg>`,
-  golden: `<svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="gbClubGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f8dc87"/><stop offset=".55" stop-color="#e2b34f"/><stop offset="1" stop-color="#b28735"/></linearGradient></defs><circle cx="24" cy="28" r="15.5" fill="#a77a2c"/><circle cx="24" cy="27" r="14.5" fill="url(#gbClubGold)"/><path d="M14 23.5a11.5 11.5 0 0 1 7.5-6" fill="none" stroke="#fff4d2" stroke-width="2.4" stroke-linecap="round"/><circle cx="19" cy="28" r="1.9" fill="#8a6524"/><circle cx="28.5" cy="24.5" r="1.7" fill="#8a6524"/><circle cx="30" cy="33" r="2" fill="#8a6524"/><circle cx="21.5" cy="35" r="1.5" fill="#8a6524"/><path d="M14.5 13.5 19 17l5-7 5 7 4.5-3.5-2 8h-15Z" fill="#f6cf5f" stroke="#8a6524" stroke-width="1.4" stroke-linejoin="round"/><circle cx="24" cy="10" r="1.6" fill="#cd7591"/><circle cx="14.5" cy="13.5" r="1.3" fill="#cd7591"/><circle cx="33.5" cy="13.5" r="1.3" fill="#cd7591"/><path d="M40 33.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1Z" fill="#fff4d2"/></svg>`,
-  sello: `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="16" fill="#c08440"/><circle cx="24" cy="23" r="14.5" fill="#e6b766"/><circle cx="18.5" cy="21" r="2.4" fill="${chip}"/><circle cx="28.5" cy="17.5" r="2" fill="${chip}"/><circle cx="29.5" cy="27.5" r="2.5" fill="${chip}"/><circle cx="20" cy="30" r="1.9" fill="${chip}"/><circle cx="24.5" cy="23.5" r="1.3" fill="${chip}"/></svg>`,
-  regalo: `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M17 13c-3.5-4-8-1-6 2.5 1.4 2.4 6.2 2.7 11.5 3.2M31 13c3.5-4 8-1 6 2.5-1.4 2.4-6.2 2.7-11.5 3.2" fill="none" stroke="#b28735" stroke-width="2.6" stroke-linecap="round"/><rect x="8" y="18" width="32" height="8" rx="2.5" fill="#e3899f"/><rect x="10" y="26" width="28" height="15" rx="2.5" fill="#cd7591"/><rect x="21.5" y="18" width="5" height="23" fill="#e9c35f"/><rect x="10" y="26" width="28" height="2.5" fill="#a8527a" opacity=".35"/><path d="M14 33h3M31 33h3" stroke="#fbd9e5" stroke-width="2" stroke-linecap="round"/></svg>`,
-} as const;
+export const clubIconUrl = (n: ClubIcon) => `/club/${n}.webp`;
 
-export type ClubIcon = keyof typeof clubIcons;
+export const clubIcons = Object.fromEntries(
+  names.map((n) => [n, `<img class="club-ico" src="${clubIconUrl(n)}" alt="" width="160" height="160" decoding="async" />`]),
+) as Record<ClubIcon, string>;

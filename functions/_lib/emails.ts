@@ -291,7 +291,11 @@ export function ownerEmail(o: Order, origin: string) {
 }
 
 function clubRow(club: ClubInfo) {
-  const dots = Array.from({ length: club.meta }, (_, i) => `<span style="display:inline-block;width:22px;height:22px;margin:0 3px 6px 0;border-radius:999px;background:${i < club.sellos ? C.gold : 'rgba(255,253,247,.15)'};">&nbsp;</span>`).join('');
+  const dots = Array.from({ length: club.meta }, (_, i) =>
+    i < club.sellos
+      ? `<img src="${club.url.split('/tarjeta')[0]}/email/club-sello.png" width="26" height="26" alt="●" style="display:inline-block;width:26px;height:26px;margin:0 3px 6px 0;border:0;border-radius:999px;vertical-align:middle;">`
+      : `<span style="display:inline-block;width:22px;height:22px;margin:0 3px 6px 0;border-radius:999px;border:2px dashed rgba(255,253,247,.3);vertical-align:middle;">&nbsp;</span>`,
+  ).join('');
   return `
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
       <tr><td style="padding:0 24px 18px;">
@@ -300,7 +304,6 @@ function clubRow(club: ClubInfo) {
             <div style="font:700 12px ${SANS};letter-spacing:.16em;text-transform:uppercase;color:${C.goldSoft};">Golden Club · ${esc(club.nivelNombre)}</div>
             <div style="font:800 22px/1.2 ${SERIF};color:${C.paper};padding:6px 0 12px;">${club.gano ? `¡Ganaste tu ${esc(club.gano)} de regalo!` : `Llevas ${club.sellos} de ${club.meta} sellos`}</div>
             <div>${dots}</div>
-            <div style="font:14px/1.5 ${SANS};color:${C.goldSoft};padding:2px 0 8px;">Al completar tus ${club.meta} sellos, ganarás tu cajita de regalo Golden Bites. Continúa para subir al siguiente nivel.</div>
             ${button(club.url, 'Ver mi tarjeta', C.gold).replace('margin:0 8px 8px 0', 'margin:6px 0 0')}
           </td></tr>
         </table>

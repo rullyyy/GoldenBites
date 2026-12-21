@@ -28,7 +28,6 @@ import { club } from '../data/loyalty';
         <p class="gc-progress__title" data-title></p>
         <div class="gc-stamps" data-stamps aria-hidden="true"></div>
         <p class="gc-progress__sub" data-sub></p>
-        <p class="gc-progress__how" data-how></p>
       </div>
 
       <div class="gc-prizes" data-prizes hidden></div>
@@ -50,7 +49,7 @@ import { club } from '../data/loyalty';
 
     <section class="gc-ladder" data-ladder-wrap hidden>
       <h2>Cómo funciona</h2>
-      <p>Cada pedido suma un sello. Al completar los sellos de tu nivel, ganarás tu cajita de regalo Golden Bites. Continúa para subir al siguiente nivel.</p>
+      <p data-how>Al completar tus sellos, ganarás tu cajita de regalo Golden Bites. Continúa para subir al siguiente nivel.</p>
       <ol data-ladder></ol>
     </section>
 
@@ -100,7 +99,9 @@ import { club } from '../data/loyalty';
     $('[data-name]').textContent = v.nombre ? `¡Hola, ${v.nombre}!` : '¡Hola!';
     $('[data-level]').textContent = v.nivelNombre;
     $('[data-level-icon]').innerHTML = clubIcons[v.icono];
-    $('[data-how]').textContent = `Al completar tus ${v.meta} sellos, ganarás tu cajita de regalo Golden Bites (${v.siguientePremio}). ${v.ultimo ? 'Cada vez que llenes tu tarjeta ganas otra.' : 'Continúa para subir al siguiente nivel.'}`;
+    $('[data-how]').textContent = v.ultimo
+      ? `Al completar tus ${v.meta} sellos, ganarás tu cajita de regalo Golden Bites. Cada vez que llenes tu tarjeta, ganas otra.`
+      : `Al completar tus ${v.meta} sellos, ganarás tu cajita de regalo Golden Bites. Continúa para subir al siguiente nivel.`;
     $('[data-title]').textContent = v.faltan === 1 ? `¡Te falta 1 sello para tu ${v.siguientePremio}!` : `${v.sellos} de ${v.meta} sellos`;
     $('[data-sub]').textContent = v.faltan === 1 ? `${v.sellos} de ${v.meta} sellos` : `Te faltan ${v.faltan} para tu ${v.siguientePremio} de regalo`;
     $('[data-stamps]').innerHTML = Array.from({ length: v.meta }, (_, i) =>
@@ -126,6 +127,8 @@ import { club } from '../data/loyalty';
 
     const gw = $<HTMLAnchorElement>('[data-gwallet]');
     gw.hidden = !v.googleWallet;
+    // en Android con Google Wallet listo, la Wallet reemplaza a "pantalla de inicio"
+    $('[data-save]').hidden = v.googleWallet && /android/i.test(navigator.userAgent);
     gw.href = `/api/club/google?t=${encodeURIComponent(v.token)}`;
 
     $('[data-ladder]').innerHTML = v.niveles
@@ -215,7 +218,7 @@ import { club } from '../data/loyalty';
     background: rgba(255, 253, 247, 0.08);
     box-shadow: inset 0 0 0 1px rgba(233, 207, 152, 0.25);
   }
-  .gc-card__icon svg {
+  .gc-card__icon img {
     width: 58px;
     height: 58px;
   }
@@ -269,21 +272,16 @@ import { club } from '../data/loyalty';
   .gc-stamps span.gift {
     border-color: var(--gold);
   }
-  .gc-stamps svg {
-    width: 78%;
-    height: 78%;
+  .gc-stamps img {
+    width: 100%;
+    height: 100%;
+    border-radius: 999px;
   }
-  .gc-stamps span.gift:not(.on) svg {
-    opacity: 0.75;
-  }
-  .gc-progress__how {
-    margin: 10px 0 0;
-    padding: 10px 12px;
-    border-radius: 14px;
-    background: rgba(255, 253, 247, 0.08);
-    color: var(--cream);
-    font-size: 0.88rem;
-    line-height: 1.45;
+  .gc-stamps span.gift:not(.on) img {
+    width: 82%;
+    height: 82%;
+    border-radius: 22%;
+    opacity: 0.8;
   }
   .gc-stamps span.on {
     border: 0;
@@ -309,7 +307,7 @@ import { club } from '../data/loyalty';
     background: var(--cream);
     color: var(--cocoa);
   }
-  .gc-prize__icon svg {
+  .gc-prize__icon img {
     display: block;
     width: 40px;
     height: 40px;
@@ -429,7 +427,7 @@ import { club } from '../data/loyalty';
     display: grid;
     place-items: center;
   }
-  .gc-ladder__icon svg {
+  .gc-ladder__icon img {
     width: 32px;
     height: 32px;
   }
