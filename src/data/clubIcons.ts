@@ -7,7 +7,9 @@
 const names = ['masita', 'migajita', 'galletita', 'golden', 'sello', 'regalo'] as const;
 export type ClubIcon = (typeof names)[number];
 
-export const clubIconUrl = (n: ClubIcon) => `/club/${n}.webp`;
+/** súbelo cada vez que cambien las imágenes, así nadie se queda con las viejas guardadas */
+const VERSION = 2;
+export const clubIconUrl = (n: ClubIcon) => `/club/${n}.webp?v=${VERSION}`;
 
 export const clubIcons = Object.fromEntries(
   names.map((n) => [n, `<img class="club-ico" src="${clubIconUrl(n)}" alt="" width="160" height="160" decoding="async" />`]),

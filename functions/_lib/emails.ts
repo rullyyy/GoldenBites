@@ -293,7 +293,7 @@ export function ownerEmail(o: Order, origin: string) {
 function clubRow(club: ClubInfo) {
   const dots = Array.from({ length: club.meta }, (_, i) =>
     i < club.sellos
-      ? `<img src="${club.url.split('/tarjeta')[0]}/email/club-sello.png" width="26" height="26" alt="●" style="display:inline-block;width:26px;height:26px;margin:0 3px 6px 0;border:0;vertical-align:middle;">`
+      ? `<img src="${club.url.split('/tarjeta')[0]}/email/club-sello.png?v=2" width="26" height="26" alt="●" style="display:inline-block;width:26px;height:26px;margin:0 3px 6px 0;border:0;vertical-align:middle;">`
       : `<span style="display:inline-block;width:22px;height:22px;margin:0 3px 6px 0;border-radius:999px;border:2px dashed rgba(255,253,247,.3);vertical-align:middle;">&nbsp;</span>`,
   ).join('');
   return `
