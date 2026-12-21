@@ -82,6 +82,30 @@ a {
   border-radius: 8px;
 }
 
+/* Al tocar en celular: sin el cuadro azul del navegador; en su lugar, el elemento "se hunde" un poco.
+   :where() deja la especificidad en cero, así cualquier :active propio (como .btn) sigue mandando. */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+:focus:not(:focus-visible) {
+  outline: none;
+}
+:where(button, a, label, summary, [role='button'], [role='tab'], select) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+:where(button, [role='button'], [role='tab'], summary) {
+  transition: transform 0.15s var(--ease-out, ease), background-color 0.2s, box-shadow 0.2s, color 0.2s;
+}
+:where(button, [role='button'], [role='tab'], summary):active:not(:disabled) {
+  transform: scale(0.96);
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(button, [role='button'], [role='tab'], summary):active {
+    transform: none;
+  }
+}
+
 .display {
   font-family: var(--font-display);
   font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 144;
