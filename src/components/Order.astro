@@ -239,6 +239,13 @@ const back = resumeLabel();
         </div>
 
         <div class="done__actions" data-t-actions>
+          <p class="done__gift" data-t-gift hidden></p>
+          <a class="done__club" data-t-club hidden target="_blank" rel="noopener">
+            <small>Golden Club · tu tarjeta de lealtad</small>
+            <b data-t-club-title></b>
+            <span class="done__dots" data-t-club-dots aria-hidden="true"></span>
+            <span class="done__cta">Ver y guardar mi tarjeta →</span>
+          </a>
           <p class="done__copy">Te enviamos una copia a <b data-t-email></b></p>
           <button type="button" class="btn btn--pink done__close" data-done-close>Listo</button>
         </div>
@@ -1191,6 +1198,55 @@ const back = resumeLabel();
     color: var(--blush);
     font-weight: 700;
     text-underline-offset: 4px;
+  }
+  .done__gift {
+    margin: 0;
+    font-weight: 700;
+  }
+  .done__club {
+    display: grid;
+    gap: 4px;
+    width: 100%;
+    padding: 14px 16px;
+    border-radius: 18px;
+    background: var(--cream);
+    color: var(--cocoa);
+    text-decoration: none;
+    text-align: left;
+    box-shadow: 0 12px 28px -18px rgba(0, 0, 0, 0.6);
+  }
+  .done__club[hidden] {
+    display: none;
+  }
+  .done__club small {
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--gold-deep);
+  }
+  .done__club b {
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+  }
+  .done__dots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin: 2px 0;
+  }
+  .done__dots :global(i) {
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    background: rgba(59, 36, 24, 0.12);
+  }
+  .done__dots :global(i.on) {
+    background: var(--gold);
+  }
+  .done__cta {
+    font-weight: 800;
+    color: var(--pink-deep);
   }
   .done__copy {
     margin: 0;

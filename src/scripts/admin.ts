@@ -7,6 +7,7 @@
 import { boxes, cookies, shipping } from '../data/menu';
 import { isVacationDay } from '../data/vacation';
 import { todayHermosillo } from '../data/discounts';
+import { nivelDe } from '../data/loyalty';
 
 type Item = { kind: 'box'; boxId: string; cookies: string[] } | { kind: 'loose'; cookies: string[] };
 type Estado = 'nuevo' | 'confirmado' | 'horneando' | 'listo' | 'entregado' | 'cancelado';
@@ -34,6 +35,11 @@ type Pedido = {
   total: number;
   items: Item[];
   nota_admin: string;
+  /** premio canjeado: "Box 3 · REGALO-XXXXXX" */
+  premio?: string;
+  club_nivel?: number | null;
+  club_sellos?: number | null;
+  club_token?: string | null;
 };
 
 /** Cada estado: cómo se ve y qué dice el botón que lleva al siguiente. */
@@ -357,6 +363,7 @@ export async function initAdmin() {
             <span class="adm-tag">${p.entrega === 'A domicilio' ? '🛵 Domicilio' : '🛍️ Pick-up'}</span>
             ${p.pagado ? '<span class="adm-tag adm-tag--ok">✓ Pagado</span>' : ''}
             ${p.notas ? '<span class="adm-tag">💬 Nota</span>' : ''}
+            ${p.premio ? `<span class="adm-tag adm-tag--gift">🎁 ${esc(p.premio.split(' · ')[0])} de regalo</span>` : ''}
           </div>
         </article>`;
     }
@@ -515,6 +522,16 @@ export async function initAdmin() {
             <div><small>Correo</small><b>${esc(p.email)}</b></div>
           </div>
           ${p.notas ? `<p class="sh-note">💬 ${esc(p.notas)}</p>` : ''}
+          ${p.premio ? `<p class="sh-gift">🎁 <b>Premio Golden Club:</b> ${esc(p.premio.split(' · ')[0])} de regalo (no está en el total ni en la lista de horneado). Pregúntale los sabores.<small>${esc(p.premio.split(' · ')[1] ?? '')}</small></p>` : ''}
+          ${
+            p.club_token
+              ? `<a class="sh-club" href="/tarjeta/?t=${esc(p.club_token)}" target="_blank" rel="noopener">
+                  <span>${nivelDe(p.club_nivel ?? 1).emoji}</span>
+                  <span><small>Golden Club · Nivel ${p.club_nivel} · ${esc(nivelDe(p.club_nivel ?? 1).nombre)}</small><b>${p.club_sellos} de ${nivelDe(p.club_nivel ?? 1).meta} sellos · siguiente: ${esc(nivelDe(p.club_nivel ?? 1).premioNombre)}</b></span>
+                  <span>→</span>
+                </a>`
+              : ''
+          }
           <div class="sh-contact">
             <a href="${wa}" target="_blank" rel="noopener"><span>💬</span>WhatsApp</a>
             <a href="tel:${esc(phone)}"><span>📞</span>Llamar</a>
@@ -722,7 +739,7 @@ export async function initAdmin() {
             <div><h3>Forma de pago</h3>${hbars(m.pagos.map((p) => ({ label: p.pago, value: p.n, sub: money(p.total) })))}</div>
           </section>
           <section class="adm-box mx-cli">
-            <h3>Clientes que más piden</h3>
+            <div class="mx-cli__head"><h3>Clientes que más piden</h3><button type="button" class="adm-chipbtn" data-club-backfill>🍪 Activar Golden Club</button></div>
             <p>Ordenados por lo que han gastado</p>
             <div class="adm-scroll">
               <table class="adm-table">
@@ -755,6 +772,24 @@ export async function initAdmin() {
         return;
       }
       if (t.closest('[data-close]')) return closeSheet();
+      if (t.closest('[data-club-backfill]')) {
+        const ok = await ask({
+          title: 'Activar Golden Club',
+          text: 'Cada cliente que ya pidió recibe 1 sello por pedido más 2 de cortesía (una sola vez). Si ya se activó antes, no se duplica.',
+          yes: 'Activar',
+          icon: '🍪',
+        });
+        if (!ok) return;
+        try {
+          const { clientes } = await api<{ clientes: { nombre: string; sellos: number; nivel: number; premios: number }[] }>('/api/admin/club', { method: 'POST' });
+          const gan = clientes.reduce((s, c) => s + c.premios, 0);
+          toast(clientes.length ? `${clientes.length} tarjetas listas` : 'Ya estaban todas activas', clientes.length ? `${gan ? `${gan} premios ganados · ` : ''}se ven en el detalle de cada pedido` : '', { icon: '🍪' });
+          refresh();
+        } catch (err) {
+          toast('No se pudo activar', (err as Error).message, { icon: '!', error: true });
+        }
+        return;
+      }
       if (t.closest('[data-cancel]')) {
         const p = cache.get(openFolio);
         if (!p) return;

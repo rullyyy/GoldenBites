@@ -1,0 +1,417 @@
+---
+/**
+ * Tarjeta del Golden Club: goldenbiteshmo.com/tarjeta/?t=TOKEN
+ * La página no trae datos; los pide a /api/club con el token del enlace.
+ */
+import Base from '../layouts/Base.astro';
+import GB from '../components/GB.astro';
+import { club } from '../data/loyalty';
+---
+
+<Base title="Mi tarjeta · Golden Club" description="Tu tarjeta de lealtad de Golden Bites." noindex>
+  <main class="gc" data-card>
+    <a href="/" class="gc-brand" aria-label="Golden Bites"><GB size="44px" /></a>
+
+    <p class="gc-msg" data-msg>Cargando tu tarjeta…</p>
+
+    <article class="gc-card" data-view hidden>
+      <header class="gc-card__head">
+        <div>
+          <small>{club.nombre}</small>
+          <h1 data-name></h1>
+        </div>
+        <span class="gc-level" data-level></span>
+      </header>
+
+      <div class="gc-progress">
+        <p class="gc-progress__title" data-title></p>
+        <div class="gc-stamps" data-stamps aria-hidden="true"></div>
+        <p class="gc-progress__sub" data-sub></p>
+      </div>
+
+      <div class="gc-prizes" data-prizes hidden></div>
+
+      <div class="gc-qr">
+        <div class="gc-qr__img" data-qr></div>
+        <p>Muéstralo cuando recojas tu pedido</p>
+      </div>
+    </article>
+
+    <div class="gc-actions" data-actions hidden>
+      <a class="gc-btn gc-btn--wallet" data-gwallet hidden>
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="#4285F4" d="M3 7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v1H3z" /><path fill="#34A853" d="M3 9h18v3H3z" /><path fill="#FBBC04" d="M3 13h18v3H3z" /><path fill="#EA4335" d="M3 17h18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z" /></svg>
+        Guardar en Google Wallet
+      </a>
+      <button type="button" class="gc-btn" data-save>📲 Guardar en mi pantalla de inicio</button>
+      <a class="gc-btn gc-btn--pink" href="/pedido">🍪 Hacer un pedido</a>
+    </div>
+
+    <section class="gc-ladder" data-ladder-wrap hidden>
+      <h2>Cómo funciona</h2>
+      <p>Cada pedido suma un sello. Al llenar tu nivel ganas su caja de regalo y subes al siguiente.</p>
+      <ol data-ladder></ol>
+    </section>
+
+    <p class="gc-help" data-help hidden></p>
+  </main>
+</Base>
+
+<script>
+  import qrcode from 'qrcode-generator';
+
+  type View = {
+    club: string;
+    token: string;
+    nombre: string;
+    nivel: number;
+    nivelNombre: string;
+    emoji: string;
+    sellos: number;
+    meta: number;
+    faltan: number;
+    siguientePremio: string;
+    total: number;
+    premios: { codigo: string; caja: string }[];
+    niveles: { n: number; nombre: string; meta: number; premio: string; emoji: string }[];
+    googleWallet: boolean;
+  };
+  const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
+  const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const token = new URLSearchParams(location.search).get('t') ?? '';
+  const msg = $('[data-msg]');
+
+  async function load() {
+    if (!token) return void (msg.textContent = 'Este enlace no tiene tarjeta. Revisa el correo de tu pedido.');
+    const res = await fetch(`/api/club?t=${encodeURIComponent(token)}`).catch(() => null);
+    const v = (await res?.json().catch(() => null)) as (View & { ok: boolean; error?: string }) | null;
+    if (!v?.ok) return void (msg.textContent = v?.error ?? 'No pudimos cargar tu tarjeta. Intenta de nuevo.');
+    // guarda el enlace para abrirla directo desde la pantalla de inicio
+    localStorage.setItem('gb-card', token);
+    render(v);
+  }
+
+  function render(v: View) {
+    msg.hidden = true;
+    $('[data-view]').hidden = $('[data-actions]').hidden = $('[data-ladder-wrap]').hidden = false;
+    $('[data-name]').textContent = v.nombre ? `¡Hola, ${v.nombre}!` : '¡Hola!';
+    $('[data-level]').textContent = `${v.emoji} Nivel ${v.nivel} · ${v.nivelNombre}`;
+    $('[data-title]').textContent = v.faltan === 1 ? `¡Te falta 1 sello para tu ${v.siguientePremio}!` : `${v.sellos} de ${v.meta} sellos`;
+    $('[data-sub]').textContent = v.faltan === 1 ? `${v.sellos} de ${v.meta} sellos` : `Te faltan ${v.faltan} para tu ${v.siguientePremio} de regalo`;
+    $('[data-stamps]').innerHTML = Array.from({ length: v.meta }, (_, i) =>
+      `<span class="${i < v.sellos ? 'on' : ''} ${i === v.meta - 1 ? 'gift' : ''}" style="--i:${i}">${i < v.sellos ? '🍪' : i === v.meta - 1 ? '🎁' : ''}</span>`,
+    ).join('');
+
+    const prizes = $('[data-prizes]');
+    prizes.hidden = !v.premios.length;
+    prizes.innerHTML = v.premios
+      .map(
+        (p) => `<div class="gc-prize">
+          <span class="gc-prize__icon">🎁</span>
+          <div><b>${esc(p.caja)} de regalo</b><small>Escribe este código en el paso 3 de tu pedido</small><code>${esc(p.codigo)}</code></div>
+          <button type="button" data-copy="${esc(p.codigo)}">Copiar</button>
+        </div>`,
+      )
+      .join('');
+
+    const qr = qrcode(0, 'M');
+    qr.addData(location.href);
+    qr.make();
+    $('[data-qr]').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+
+    const gw = $<HTMLAnchorElement>('[data-gwallet]');
+    gw.hidden = !v.googleWallet;
+    gw.href = `/api/club/google?t=${encodeURIComponent(v.token)}`;
+
+    $('[data-ladder]').innerHTML = v.niveles
+      .map((n) => `<li class="${n.n === v.nivel ? 'is-now' : n.n < v.nivel ? 'is-done' : ''}"><span>${n.emoji}</span><b>${esc(n.nombre)}</b><small>${n.meta} sellos → ${esc(n.premio)}</small></li>`)
+      .join('');
+  }
+
+  document.addEventListener('click', async (e) => {
+    const t = e.target as HTMLElement;
+    const copy = t.closest<HTMLElement>('[data-copy]');
+    if (copy) {
+      await navigator.clipboard?.writeText(copy.dataset.copy!).catch(() => null);
+      copy.textContent = '¡Copiado!';
+      setTimeout(() => (copy.textContent = 'Copiar'), 1600);
+    }
+    if (t.closest('[data-save]')) {
+      const help = $('[data-help]');
+      const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      help.hidden = false;
+      help.textContent = ios
+        ? 'En Safari toca el botón Compartir (el cuadro con flecha) y luego "Agregar a inicio". Tu tarjeta quedará como una app.'
+        : 'Abre el menú del navegador (⋮) y toca "Agregar a la pantalla principal". Tu tarjeta quedará como una app.';
+      help.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  });
+
+  load();
+</script>
+
+<style is:global>
+  .gc {
+    min-height: 100svh;
+    display: grid;
+    align-content: start;
+    justify-items: center;
+    gap: 16px;
+    padding: 22px 16px 40px;
+    background: radial-gradient(120% 60% at 50% 0%, var(--blush) 0%, var(--cream) 60%);
+  }
+  .gc > * {
+    width: min(420px, 100%);
+  }
+  .gc-brand {
+    display: flex;
+    justify-content: center;
+  }
+  .gc-msg {
+    margin: 40px 0;
+    text-align: center;
+    font-family: var(--font-hand);
+    font-size: 1.6rem;
+    color: var(--cocoa-soft);
+  }
+  .gc-card {
+    position: relative;
+    display: grid;
+    gap: 18px;
+    padding: 22px 20px 20px;
+    border-radius: 28px;
+    background: var(--cocoa);
+    color: var(--cream);
+    box-shadow: 0 30px 60px -30px rgba(59, 36, 24, 0.8);
+    overflow: hidden;
+  }
+  .gc-card::before {
+    content: '';
+    position: absolute;
+    inset: -40% -30% auto auto;
+    width: 260px;
+    height: 260px;
+    border-radius: 999px;
+    background: radial-gradient(circle, rgba(233, 207, 152, 0.25), transparent 70%);
+    pointer-events: none;
+  }
+  .gc-card__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .gc-card__head small {
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--gold-soft);
+  }
+  .gc-card__head h1 {
+    margin: 4px 0 0;
+    font-family: var(--font-display);
+    font-size: 1.7rem;
+    line-height: 1.1;
+  }
+  .gc-level {
+    flex-shrink: 0;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--gold);
+    color: #fff;
+    font-size: 0.8rem;
+    font-weight: 800;
+  }
+  .gc-progress__title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+  }
+  .gc-progress__sub {
+    margin: 0;
+    color: var(--gold-soft);
+    font-weight: 600;
+  }
+  .gc-stamps {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    margin: 14px 0 12px;
+  }
+  .gc-stamps span {
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    border-radius: 999px;
+    border: 2px dashed rgba(255, 253, 247, 0.25);
+    font-size: 1.5rem;
+  }
+  .gc-stamps span.gift {
+    border-color: var(--gold);
+  }
+  .gc-stamps span.on {
+    border: 0;
+    background: var(--gold);
+    box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.15);
+    animation: gc-stamp 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--i) * 70ms);
+  }
+  @keyframes gc-stamp {
+    from { transform: scale(0.4) rotate(-20deg); opacity: 0; }
+  }
+  .gc-prizes {
+    display: grid;
+    gap: 8px;
+  }
+  .gc-prize {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 18px;
+    background: var(--cream);
+    color: var(--cocoa);
+  }
+  .gc-prize__icon {
+    font-size: 1.8rem;
+  }
+  .gc-prize b,
+  .gc-prize small {
+    display: block;
+  }
+  .gc-prize small {
+    color: var(--cocoa-soft);
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+  .gc-prize code {
+    display: inline-block;
+    margin-top: 4px;
+    padding: 3px 8px;
+    border-radius: 8px;
+    background: var(--blush);
+    font-weight: 800;
+    letter-spacing: 0.08em;
+  }
+  .gc-prize button {
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--cocoa);
+    color: var(--cream);
+    font-weight: 800;
+  }
+  .gc-qr {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    padding: 16px;
+    border-radius: 20px;
+    background: #fff;
+    color: var(--cocoa-soft);
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-align: center;
+  }
+  .gc-qr__img {
+    width: 170px;
+  }
+  .gc-qr__img svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .gc-qr p {
+    margin: 0;
+  }
+  .gc-actions {
+    display: grid;
+    gap: 8px;
+  }
+  .gc-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 15px;
+    border: 0;
+    border-radius: 18px;
+    background: #fffdf7;
+    color: var(--cocoa);
+    font: inherit;
+    font-weight: 800;
+    text-decoration: none;
+    box-shadow: 0 12px 26px -20px rgba(59, 36, 24, 0.7);
+  }
+  .gc-btn--wallet {
+    background: #1f1f1f;
+    color: #fff;
+  }
+  .gc-btn--pink {
+    background: var(--pink);
+    color: #fff;
+  }
+  .gc-btn[hidden] {
+    display: none;
+  }
+  .gc-ladder {
+    padding: 18px;
+    border-radius: 24px;
+    background: #fffdf7;
+  }
+  .gc-ladder h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+  }
+  .gc-ladder > p {
+    margin: 4px 0 12px;
+    color: var(--cocoa-soft);
+    font-size: 0.9rem;
+  }
+  .gc-ladder ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 6px;
+  }
+  .gc-ladder li {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 10px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: var(--cream);
+  }
+  .gc-ladder li span {
+    grid-row: span 2;
+    font-size: 1.4rem;
+  }
+  .gc-ladder li small {
+    color: var(--cocoa-soft);
+    font-weight: 600;
+  }
+  .gc-ladder li.is-now {
+    background: var(--blush);
+    box-shadow: inset 0 0 0 2px var(--pink);
+  }
+  .gc-ladder li.is-done {
+    opacity: 0.55;
+  }
+  .gc-help {
+    margin: 0;
+    padding: 14px 16px;
+    border-radius: 18px;
+    background: var(--cocoa);
+    color: var(--cream);
+    font-weight: 600;
+    text-align: center;
+  }
+  .gc-help[hidden],
+  .gc-prizes[hidden] {
+    display: none;
+  }
+</style>

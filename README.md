@@ -105,3 +105,38 @@ node tools/seed-admin.mjs          # pedidos de ejemplo (necesita DRY_RUN=1 en .
 
 Luego abre `http://localhost:8788/admin`. Con `ADMIN_DEV=1` en `.dev.vars` entra sin login; para probar el
 login pon `ADMIN_DEV=0` y `ADMIN_EMAILS=prueba@example.com` (con `DRY_RUN=1` el código aparece ya escrito). La base local vive en `.wrangler/` y no toca la real.
+
+## Golden Club (tarjeta de lealtad)
+
+Reglas en `src/data/loyalty.ts`. La tarjeta es del **celular** del cliente.
+
+- Cada pedido suma **1 sello** al hacerse; si se cancela en el panel, se quita (y regresa si se reactiva).
+- Niveles: **Fan** 5 sellos → Box 3 · **Golden** 6 → Box 4 · **Gold Lover** 8 → Box 6 · **Leyenda** 10 → Party Box.
+  Cada nivel empieza en 0; el último se repite.
+- Al llenar un nivel se crea un **premio**: código personal `REGALO-XXXXXX`, de un solo uso y solo para ese celular.
+  Se escribe en el paso 3 del pedido (mismo campo que los códigos de descuento). La caja de regalo no suma al
+  total ni a la lista de horneado: el correo y el panel avisan para preguntar sabores.
+- El número del negocio nunca tiene tarjeta.
+- **Tarjeta:** `goldenbiteshmo.com/tarjeta/?t=…` (el enlace va en el correo de confirmación y en el ticket).
+  Muestra sellos, nivel, premios por usar y un QR. Se puede agregar a la pantalla de inicio.
+- **Clientes de antes:** Panel → Métricas → *Activar Golden Club*. Da 1 sello por pedido no cancelado más 2 de
+  cortesía (una sola vez por tarjeta). Repetirlo no duplica.
+
+**Base de datos:** antes de publicar por primera vez, pega `migrations/0002_golden_club.sql` en la *Console*
+de la base `goldenbites` en Cloudflare.
+
+### Google Wallet (opcional)
+
+Sin configurar, el botón no aparece. Para activarlo:
+
+1. En [Google Pay & Wallet Console](https://pay.google.com/business/console) abre *Google Wallet API* y copia el
+   **Issuer ID** a `GOOGLE_WALLET_ISSUER_ID` en `wrangler.toml`.
+2. En Google Cloud: crea un proyecto, activa *Google Wallet API*, crea una **cuenta de servicio** y descarga su
+   llave JSON.
+3. En la consola de Wallet → *Users*, agrega el correo de la cuenta de servicio.
+4. En Cloudflare → goldenbites → Settings → Variables and secrets, agrega el secreto `GOOGLE_WALLET_SA` con el
+   contenido completo del JSON.
+5. Mientras Google no apruebe la tarjeta (*Request publishing access* en la consola), solo las cuentas de prueba
+   pueden guardarla.
+
+Apple Wallet necesita una cuenta de Apple Developer (99 USD al año); queda para después.

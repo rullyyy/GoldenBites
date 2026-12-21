@@ -19,9 +19,12 @@ import { customerEmail, ownerEmail, type Order } from '../_lib/emails';
 import { mailProvider, sendMails, type MailEnv } from '../_lib/mailer';
 import { applied, markUsed, validateFor, type DiscountEnv } from '../_lib/discount-store';
 import { saveOrder, type OrdersEnv } from '../_lib/orders-db';
+import { cardUrl, cardView, checkPremio, ensureCard, previewAfterStamp, stampOrder, usePremio } from '../_lib/club';
+import { pushUpdate, type WalletEnv } from '../_lib/gwallet';
+import { isPremioCode, nivelDe } from '../../src/data/loyalty';
 
 
-interface Env extends MailEnv, DiscountEnv, OrdersEnv {
+interface Env extends MailEnv, DiscountEnv, OrdersEnv, WalletEnv {
   TURNSTILE_SECRET?: string;
   ORDER_TO?: string;
   DRY_RUN?: string;
@@ -112,7 +115,7 @@ function parseOrder(raw: any): Order | string {
   return { folio: folio(), customer, items: clean };
 }
 
-export const onRequestPost = async ({ request, env }: { request: Request; env: Env }) => {
+export const onRequestPost = async ({ request, env, waitUntil }: { request: Request; env: Env; waitUntil?: (p: Promise<unknown>) => void }) => {
   let raw: any;
   try {
     raw = await request.json();
@@ -131,7 +134,14 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
   // código de descuento: se revisa aquí otra vez y el monto se calcula en el servidor
   const codigo = str(raw?.codigo, 40);
   let discount: Extract<Awaited<ReturnType<typeof validateFor>>, { ok: true }>['d'] | null = null;
-  if (codigo) {
+  let premioCode = '';
+  if (codigo && isPremioCode(codigo)) {
+    // premio del Golden Club: una caja de regalo, solo para el celular de su tarjeta
+    const r = await checkPremio(env.GB_DB, codigo, order.customer.telefono);
+    if (!r.ok) return json({ ok: false, error: r.error, field: 'codigo' }, 422);
+    premioCode = r.premio.codigo;
+    order.premio = { codigo: r.premio.codigo, caja: r.nivel.premioNombre };
+  } else if (codigo) {
     const r = await validateFor(env, codigo, order.customer.telefono, order.customer.email);
     if (!r.ok) return json({ ok: false, error: r.error, field: 'codigo' }, 422);
     discount = r.d;
@@ -140,15 +150,39 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
   }
 
   const origin = new URL(request.url).origin;
+
+  // Golden Club: la tarjeta existe desde antes de mandar el correo, para poner su enlace;
+  // el sello se guarda junto con el pedido
+  const card = env.GB_DB ? await ensureCard(env.GB_DB, order.customer.telefono, order.customer.nombre, order.customer.email).catch((e) => (console.error('club card failed', e), null)) : null;
+  const preview = card ? previewAfterStamp(card) : null;
+  const clubInfo = card && preview
+    ? { url: cardUrl(origin, card.token), nivel: preview.nivel, nivelNombre: nivelDe(preview.nivel).nombre, sellos: preview.sellos, meta: nivelDe(preview.nivel).meta, gano: preview.gano?.premioNombre ?? '' }
+    : undefined;
+
   const owner = ownerEmail(order, origin);
-  const client = customerEmail(order, origin);
+  const client = customerEmail(order, origin, clubInfo);
 
   // guardar en el panel nunca debe tumbar el pedido: si falla, igual te llega el correo
-  const store = () => saveOrder(env, order).catch((e) => console.error('saveOrder failed', order.folio, e));
+  const store = async () => {
+    await saveOrder(env, order).catch((e) => console.error('saveOrder failed', order.folio, e));
+    if (!env.GB_DB) return;
+    try {
+      if (premioCode) await usePremio(env.GB_DB, premioCode, order.folio);
+      const stamped = await stampOrder(env.GB_DB, { folio: order.folio, ...order.customer });
+      if (stamped) {
+        const view = await cardView(env.GB_DB, stamped);
+        const push = pushUpdate(env, view, origin).catch((e) => console.error('wallet push failed', e));
+        if (waitUntil) waitUntil(push);
+        else await push;
+      }
+    } catch (e) {
+      console.error('club stamp failed', order.folio, e);
+    }
+  };
 
   if (env.DRY_RUN === '1') {
     await store();
-    return json({ ok: true, folio: order.folio, dryRun: true, owner, client });
+    return json({ ok: true, folio: order.folio, dryRun: true, owner, client, club: clubInfo });
   }
 
   const fromEmail = env.MAIL_FROM || env.GMAIL_USER;
@@ -184,5 +218,5 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
     return json(failed, 502);
   }
 
-  return json({ ok: true, folio: order.folio });
+  return json({ ok: true, folio: order.folio, club: clubInfo });
 };

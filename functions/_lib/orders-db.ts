@@ -30,8 +30,8 @@ export async function saveOrder(env: OrdersEnv, o: Order, now = new Date()) {
     db
       .prepare(
         `INSERT INTO pedidos (folio, creado, estado, pagado, nombre, telefono, tel10, email, entrega, zona, direccion, lat, lng,
-           fecha, hora, pago, notas, codigo, subtotal, descuento, envio, total, items)
-         VALUES (?, ?, 'nuevo', 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           fecha, hora, pago, notas, codigo, subtotal, descuento, envio, total, items, premio)
+         VALUES (?, ?, 'nuevo', 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         o.folio,
@@ -55,6 +55,7 @@ export async function saveOrder(env: OrdersEnv, o: Order, now = new Date()) {
         t.envio,
         t.total,
         JSON.stringify(o.items),
+        o.premio ? `${o.premio.caja} · ${o.premio.codigo}` : '',
       ),
     ...[...counts].map(([id, n]) => db.prepare('INSERT INTO pedido_galletas (folio, galleta, cantidad) VALUES (?, ?, ?)').bind(o.folio, id, n)),
   ]);
@@ -86,6 +87,11 @@ export type PedidoRow = {
   total: number;
   items: string;
   nota_admin: string;
+  premio?: string;
+  /** Golden Club del cliente (de la tabla tarjetas) */
+  club_nivel?: number | null;
+  club_sellos?: number | null;
+  club_token?: string | null;
 };
 
 const parse = (r: PedidoRow) => ({ ...r, pagado: !!r.pagado, items: JSON.parse(r.items) as Order['items'] });
@@ -100,18 +106,18 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
  *   vista=todos|entregado|cancelado   los últimos 300
  */
 export async function listOrders(db: D1Like, q: { vista?: string; from?: string; to?: string }) {
-  let sql = 'SELECT * FROM pedidos';
+  let sql = 'SELECT p.*, t.nivel AS club_nivel, t.sellos AS club_sellos, t.token AS club_token FROM pedidos p LEFT JOIN tarjetas t ON t.tel10 = p.tel10';
   const args: unknown[] = [];
   if (q.from && q.to && DAY.test(q.from) && DAY.test(q.to)) {
-    sql += ` WHERE fecha BETWEEN ? AND ? AND estado != 'cancelado' ORDER BY fecha, hora = '', hora`;
+    sql += ` WHERE p.fecha BETWEEN ? AND ? AND p.estado != 'cancelado' ORDER BY p.fecha, p.hora = '', p.hora`;
     args.push(q.from, q.to);
   } else if (q.vista === 'entregado' || q.vista === 'cancelado') {
-    sql += ' WHERE estado = ? ORDER BY fecha DESC, hora DESC LIMIT 300';
+    sql += ' WHERE p.estado = ? ORDER BY p.fecha DESC, p.hora DESC LIMIT 300';
     args.push(q.vista);
   } else if (q.vista === 'todos') {
-    sql += ' ORDER BY creado DESC LIMIT 300';
+    sql += ' ORDER BY p.creado DESC LIMIT 300';
   } else {
-    sql += ` WHERE estado IN (${ACTIVOS.map(() => '?').join(',')}) ORDER BY fecha, hora = '', hora`;
+    sql += ` WHERE p.estado IN (${ACTIVOS.map(() => '?').join(',')}) ORDER BY p.fecha, p.hora = '', p.hora`;
     args.push(...ACTIVOS);
   }
   const { results } = await db.prepare(sql).bind(...args).all<PedidoRow>();
@@ -139,7 +145,15 @@ export async function updateOrder(db: D1Like, folio: string, patch: { estado?: u
   sets.push('actualizado = ?');
   args.push(now.toISOString());
   await db.prepare(`UPDATE pedidos SET ${sets.join(', ')} WHERE folio = ?`).bind(...args, folio).run();
-  const row = await db.prepare('SELECT * FROM pedidos WHERE folio = ?').bind(folio).first<PedidoRow>();
+  return getOrder(db, folio);
+}
+
+/** Un pedido con los datos de su tarjeta del Golden Club. */
+export async function getOrder(db: D1Like, folio: string) {
+  const row = await db
+    .prepare('SELECT p.*, t.nivel AS club_nivel, t.sellos AS club_sellos, t.token AS club_token FROM pedidos p LEFT JOIN tarjetas t ON t.tel10 = p.tel10 WHERE p.folio = ?')
+    .bind(folio)
+    .first<PedidoRow>();
   return row ? parse(row) : null;
 }
 

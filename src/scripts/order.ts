@@ -13,8 +13,9 @@ import {
 } from './store';
 import { business, shipping, shippingCost } from '../data/menu';
 import { getDelivery, resetDeliveryMap, startDeliveryMap } from './delivery-map';
-import { hideTicket, showTicket } from './ticket';
+import { hideTicket, showTicket, type TicketData } from './ticket';
 import { isVacationDay, minDeliveryDate, resumeLabel, vacationPending } from '../data/vacation';
+import { isPremioCode } from '../data/loyalty';
 import { checkDiscount, discountAmount, findDiscount, normalizeCode, type Discount } from '../data/discounts';
 
 /**
@@ -132,6 +133,8 @@ export function initOrder() {
   const promoBtn = document.querySelector<HTMLButtonElement>('[data-promo-apply]')!;
   const promoMsg = document.querySelector<HTMLElement>('[data-promo-msg]')!;
   let promo: Discount | null = null;
+  /** premio del Golden Club (caja de regalo), va en el mismo campo que los códigos */
+  let gift: { code: string; caja: string } | null = null;
 
   const setPromoMsg = (text: string, kind: 'ok' | 'err' | '' = '') => {
     promoMsg.textContent = text;
@@ -139,6 +142,7 @@ export function initOrder() {
   };
   function clearPromo(msg = '', kind: 'ok' | 'err' | '' = '') {
     promo = null;
+    gift = null;
     promoBtn.textContent = 'Aplicar';
     promoInput.readOnly = false;
     setPromoMsg(msg, kind);
@@ -146,15 +150,18 @@ export function initOrder() {
   }
 
   async function applyPromo() {
-    if (promo) {
+    if (promo || gift) {
       // segundo toque = quitar el código
       promoInput.value = '';
       return clearPromo();
     }
     const code = normalizeCode(promoInput.value);
     if (!code) return setPromoMsg('Escribe tu código.', 'err');
-    // revisión rápida sin servidor: existe y está vigente
-    const local = checkDiscount(code);
+    const isGift = isPremioCode(code);
+    if (isGift && (form.querySelector<HTMLInputElement>('[name="telefono"]')?.value ?? '').replace(/\D/g, '').length < 10)
+      return setPromoMsg('Escribe tu celular arriba: el premio es de la tarjeta de ese número.', 'err');
+    // revisión rápida sin servidor: existe y está vigente (los premios solo los revisa el servidor)
+    const local = isGift ? ({ ok: true } as const) : checkDiscount(code);
     if (!local.ok) return setPromoMsg(local.error, 'err');
     // ¿ya lo usó este cliente? lo revisa el servidor
     promoBtn.disabled = true;
@@ -172,10 +179,16 @@ export function initOrder() {
       // sin funciones de Cloudflare (astro dev): se acepta con la revisión local
       const out = res.status === 404 || res.status === 405 ? { ok: true } : await res.json().catch(() => ({ ok: false }));
       if (!out.ok) return setPromoMsg(out.error || 'No pudimos revisar tu código. Intenta de nuevo.', 'err');
-      promo = local.d;
-      promoInput.value = promo.code;
       promoInput.readOnly = true;
       promoBtn.textContent = 'Quitar';
+      if (isGift) {
+        gift = { code, caja: out.premio ?? 'caja' };
+        promoInput.value = code;
+        setPromoMsg(`🎁 ¡Listo! Tu ${gift.caja} de regalo va con este pedido. Te escribimos para elegir sabores.`, 'ok');
+        return;
+      }
+      promo = (local as Extract<typeof local, { d: Discount }>).d;
+      promoInput.value = promo.code;
       setPromoMsg(`✓ ¡Listo! ${promo.pct}% de descuento en tus galletas.`, 'ok');
       renderTotals();
     } catch {
@@ -346,6 +359,7 @@ export function initOrder() {
     const data = new FormData(form);
     if (data.get('botcheck')) return;
     let id = folio();
+    let club: TicketData["club"];
     const lines = cart.map((it, i) => `${i + 1}. ${itemTitle(it)} — ${itemSummary(it.cookies)} — ${money(priceOf(it.cookies))}`);
     const resumen = [
       `Folio: ${id}`,
@@ -386,7 +400,7 @@ export function initOrder() {
           token,
           items: cart.map((it) => ({ kind: it.kind, boxId: it.kind === 'box' ? it.boxId : undefined, cookies: it.cookies })),
           customer: Object.fromEntries([...data].filter(([k]) => k !== 'botcheck')),
-          codigo: promo?.code,
+          codigo: promo?.code ?? gift?.code,
         }),
       });
       if (res.status === 404 || res.status === 405) {
@@ -402,12 +416,15 @@ export function initOrder() {
           return;
         }
         id = out.folio;
+        club = out.club;
       }
       // copia del pedido para el ticket, antes de vaciar el carrito
       const sub = cartTotal(cart);
       const home = data.get('entrega') === 'A domicilio';
       const ship = home ? shippingCost(getDelivery().zone ?? undefined, sub) : 0;
       showTicket(done, {
+        club,
+        gift: gift?.caja,
         folio: id,
         items: cart.map((it) => ({ ...it, cookies: [...it.cookies] })),
         subtotal: sub,

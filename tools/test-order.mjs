@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 
 mkdirSync('tools/out', { recursive: true });
 await build({
-  entryPoints: { order: 'functions/api/order.ts', calendar: 'functions/api/calendar.ts', discount: 'functions/api/discount.ts', vacation: 'src/data/vacation.ts' },
+  entryPoints: { order: 'functions/api/order.ts', calendar: 'functions/api/calendar.ts', discount: 'functions/api/discount.ts', vacation: 'src/data/vacation.ts', loyalty: 'src/data/loyalty.ts' },
   bundle: true,
   format: 'esm',
   platform: 'neutral',
@@ -364,6 +364,24 @@ check(sent[1]?.body.replyTo?.email === 'goldenbites.hmo@gmail.com', 'brevo: si e
   check(no.status === 401 && !(await no.text()).includes('secreto'), 'admin: sin sesión la API responde 401');
   const open = await adminMw({ request: new Request(site + '/api/admin/login', { method: 'POST' }), env: aenv, next: async () => new Response('login'), data: {} });
   check((await open.text()) === 'login', 'admin: el login queda abierto');
+}
+
+// --- Golden Club (src/data/loyalty.ts) ---
+{
+  const L = await import(pathToFileURL('tools/out/loyalty.mjs').href + `?t=${Date.now()}`);
+  let s = L.addStamps({ nivel: 1, sellos: 0 }, 3);
+  check(s.nivel === 1 && s.sellos === 3 && !s.premios.length, 'club: cliente de antes = 1 pedido + 2 cortesía = 3 de 5');
+  s = L.addStamps({ nivel: 1, sellos: 4 }, 1);
+  check(s.nivel === 2 && s.sellos === 0 && s.premios[0].premio === 'box3', 'club: 5.º sello gana Box 3 y pasa a nivel 2 en 0');
+  s = L.addStamps({ nivel: 2, sellos: 5 }, 1);
+  check(s.nivel === 3 && s.premios[0].premio === 'box4', 'club: nivel 2 con 6 sellos gana Box 4');
+  s = L.addStamps({ nivel: 4, sellos: 9 }, 1);
+  check(s.nivel === 4 && s.sellos === 0 && s.premios[0].premio === 'party', 'club: el último nivel se repite (Party Box)');
+  s = L.addStamps({ nivel: 1, sellos: 0 }, 12);
+  check(s.nivel === 3 && s.sellos === 1 && s.premios.length === 2, 'club: muchos sellos de golpe dan varios premios');
+  check(L.removeStamp({ nivel: 2, sellos: 0 }).sellos === 0, 'club: quitar un sello nunca baja de 0');
+  check(!L.hasCard('6624737694') && L.hasCard('6621112233'), 'club: el número del negocio no tiene tarjeta');
+  check(L.isPremioCode('regalo-7kq2mx') && !L.isPremioCode('FIRSTBITE13'), 'club: reconoce los códigos de premio');
 }
 
 if (failures) process.exit(1);

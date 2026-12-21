@@ -10,6 +10,9 @@ compatibility_flags = ["nodejs_compat"]
 MAIL_FROM = "pedidos@goldenbiteshmo.com"
 # Buzón donde te llegan los pedidos y a donde contestan los clientes.
 ORDER_TO = "goldenbites.hmo@gmail.com"
+# Golden Club → Google Wallet: número de emisor (Google Pay & Wallet Console). Vacío = sin botón de Wallet.
+# La llave de la cuenta de servicio va como secreto GOOGLE_WALLET_SA en Cloudflare.
+GOOGLE_WALLET_ISSUER_ID = ""
 
 # Quién ya usó cada código de descuento (ver src/data/discounts.ts y el README)
 [[kv_namespaces]]
