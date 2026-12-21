@@ -53,7 +53,7 @@ async function giveStamps(db: D1Like, card: Tarjeta, k: number, tipo: 'sello' | 
   return { ...card, nivel: r.nivel, sellos: r.sellos, total: card.total + k, ganados: premios };
 }
 
-/** El sello de un pedido (una sola vez por pedido). */
+/** El sello de un pedido (una sola vez por pedido). Se da al marcarlo como Entregado. */
 export async function stampOrder(db: D1Like, o: { folio: string; telefono: string; nombre: string; email: string }, now = new Date()) {
   const card = await ensureCard(db, o.telefono, o.nombre, o.email, now);
   if (!card) return null;
@@ -64,18 +64,36 @@ export async function stampOrder(db: D1Like, o: { folio: string; telefono: strin
   return out;
 }
 
-/** Pedido cancelado: se quita su sello (si lo tenía). */
+/**
+ * El pedido deja de estar entregado (se regresó o se canceló): se quita su sello.
+ * Si ese sello había completado un nivel y el premio no se ha usado, el premio se borra
+ * y la tarjeta regresa a como estaba antes de ese sello.
+ */
 export async function unstampOrder(db: D1Like, folio: string, now = new Date()) {
   const p = await db.prepare('SELECT telefono, sellado FROM pedidos WHERE folio = ?').bind(folio).first<{ telefono: string; sellado: number }>();
   if (!p?.sellado) return;
   const card = await getCard(db, tel10Of(p.telefono));
   await db.prepare('UPDATE pedidos SET sellado = 0 WHERE folio = ?').bind(folio).run();
   if (!card) return;
-  const r = removeStamp(card);
   const fecha = now.toISOString();
+  const { results: won } = await db
+    .prepare(`SELECT pr.codigo, pr.nivel FROM tarjeta_movs m JOIN premios pr ON m.detalle LIKE '%' || pr.codigo WHERE m.tel10 = ? AND m.tipo = 'premio' AND m.folio = ? AND pr.usado_en IS NULL`)
+    .bind(card.tel10, folio)
+    .all<{ codigo: string; nivel: number }>();
+  if (won.length) {
+    // el sello había ganado un premio sin usar: se deshace todo
+    const first = Math.min(...won.map((w) => w.nivel));
+    await db.batch([
+      ...won.map((w) => db.prepare('DELETE FROM premios WHERE codigo = ? AND usado_en IS NULL').bind(w.codigo)),
+      db.prepare('UPDATE tarjetas SET nivel = ?, sellos = ?, total = MAX(total - 1, 0), actualizado = ? WHERE tel10 = ?').bind(first, nivelDe(first).meta - 1, fecha, card.tel10),
+      db.prepare('INSERT INTO tarjeta_movs (tel10, fecha, tipo, folio, cambio, detalle) VALUES (?, ?, ?, ?, ?, ?)').bind(card.tel10, fecha, 'quitar', folio, -1, `ya no está entregado · premio ${won.map((w) => w.codigo).join(', ')} anulado`),
+    ]);
+    return;
+  }
+  const r = removeStamp(card);
   await db.batch([
     db.prepare('UPDATE tarjetas SET sellos = ?, total = MAX(total - 1, 0), actualizado = ? WHERE tel10 = ?').bind(r.sellos, fecha, card.tel10),
-    db.prepare('INSERT INTO tarjeta_movs (tel10, fecha, tipo, folio, cambio, detalle) VALUES (?, ?, ?, ?, ?, ?)').bind(card.tel10, fecha, 'quitar', folio, -1, 'pedido cancelado'),
+    db.prepare('INSERT INTO tarjeta_movs (tel10, fecha, tipo, folio, cambio, detalle) VALUES (?, ?, ?, ?, ?, ?)').bind(card.tel10, fecha, 'quitar', folio, -1, 'ya no está entregado'),
   ]);
 }
 
@@ -139,7 +157,8 @@ export type CardView = Awaited<ReturnType<typeof cardView>>;
 /* -------------------------------------------------------------- clientes de antes */
 
 /**
- * Da tarjeta a quien ya había pedido: 1 sello por cada pedido no cancelado que aún no lo tenga,
+ * Da tarjeta a quien había pedido antes de lanzar el club (y aún no tiene tarjeta):
+ * 1 sello por cada pedido no cancelado,
  * más los sellos de cortesía (una sola vez por tarjeta). Se puede correr varias veces sin duplicar.
  */
 export async function backfill(db: D1Like, now = new Date()) {
@@ -147,10 +166,13 @@ export async function backfill(db: D1Like, now = new Date()) {
     .prepare(`SELECT folio, telefono, nombre, email FROM pedidos WHERE estado != 'cancelado' AND sellado = 0 ORDER BY creado`)
     .bind()
     .all<{ folio: string; telefono: string; nombre: string; email: string }>();
+  // solo clientes que aún no tienen tarjeta: los nuevos ya la reciben al pedir y su sello llega al entregar
+  const { results: cards } = await db.prepare('SELECT tel10 FROM tarjetas').bind().all<{ tel10: string }>();
+  const withCard = new Set(cards.map((c) => c.tel10));
   const byTel = new Map<string, typeof orders>();
   for (const o of orders) {
     const t = tel10Of(o.telefono);
-    if (!hasCard(t)) continue;
+    if (!hasCard(t) || withCard.has(t)) continue;
     byTel.set(t, [...(byTel.get(t) ?? []), o]);
   }
   const out: { nombre: string; sellos: number; nivel: number; premios: number }[] = [];

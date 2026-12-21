@@ -173,7 +173,7 @@ export function showTicket(root: HTMLElement, t: TicketData) {
   clubEl.hidden = !t.club;
   if (t.club) {
     clubEl.href = t.club.url;
-    $(root, '[data-t-club-title]').textContent = t.club.gano ? `¡Ganaste tu ${t.club.gano} de regalo!` : `Llevas ${t.club.sellos} de ${t.club.meta} sellos`;
+    $(root, '[data-t-club-title]').textContent = t.club.gano ? `¡Con este pedido ganarás tu ${t.club.gano}!` : `Con este pedido llevarás ${t.club.sellos} de ${t.club.meta} sellos`;
     $(root, '[data-t-club-dots]').innerHTML = Array.from({ length: t.club.meta }, (_, i) => `<i class="${i < t.club!.sellos ? 'on' : ''}">${i < t.club!.sellos ? clubIcons.sello : i === t.club!.meta - 1 ? clubIcons.regalo : ''}</i>`).join('');
   }
   const giftEl = $(root, '[data-t-gift]');

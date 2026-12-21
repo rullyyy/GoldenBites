@@ -244,6 +244,7 @@ const back = resumeLabel();
             <small>Golden Club · tu tarjeta de lealtad</small>
             <b data-t-club-title></b>
             <span class="done__dots" data-t-club-dots aria-hidden="true"></span>
+            <span class="done__how">Tu sello se suma cuando recibas tu pedido.</span>
             <span class="done__cta">Ver y guardar mi tarjeta →</span>
           </a>
           <p class="done__copy">Te enviamos una copia a <b data-t-email></b></p>
@@ -1244,9 +1245,10 @@ const back = resumeLabel();
     background: rgba(59, 36, 24, 0.1);
   }
   .done__dots :global(i img) {
-    width: 22px;
-    height: 22px;
-    border-radius: 999px;
+    display: block;
+    width: 18px;
+    height: 18px;
+    object-fit: contain;
   }
   .done__dots :global(i.on) {
     background: transparent;

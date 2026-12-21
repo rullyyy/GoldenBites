@@ -293,7 +293,7 @@ export function ownerEmail(o: Order, origin: string) {
 function clubRow(club: ClubInfo) {
   const dots = Array.from({ length: club.meta }, (_, i) =>
     i < club.sellos
-      ? `<img src="${club.url.split('/tarjeta')[0]}/email/club-sello.png" width="26" height="26" alt="●" style="display:inline-block;width:26px;height:26px;margin:0 3px 6px 0;border:0;border-radius:999px;vertical-align:middle;">`
+      ? `<img src="${club.url.split('/tarjeta')[0]}/email/club-sello.png" width="26" height="26" alt="●" style="display:inline-block;width:26px;height:26px;margin:0 3px 6px 0;border:0;vertical-align:middle;">`
       : `<span style="display:inline-block;width:22px;height:22px;margin:0 3px 6px 0;border-radius:999px;border:2px dashed rgba(255,253,247,.3);vertical-align:middle;">&nbsp;</span>`,
   ).join('');
   return `
@@ -302,8 +302,9 @@ function clubRow(club: ClubInfo) {
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.cocoa};border-radius:20px;">
           <tr><td style="padding:20px 20px 18px;">
             <div style="font:700 12px ${SANS};letter-spacing:.16em;text-transform:uppercase;color:${C.goldSoft};">Golden Club · ${esc(club.nivelNombre)}</div>
-            <div style="font:800 22px/1.2 ${SERIF};color:${C.paper};padding:6px 0 12px;">${club.gano ? `¡Ganaste tu ${esc(club.gano)} de regalo!` : `Llevas ${club.sellos} de ${club.meta} sellos`}</div>
+            <div style="font:800 22px/1.2 ${SERIF};color:${C.paper};padding:6px 0 12px;">${club.gano ? `¡Con este pedido ganarás tu ${esc(club.gano)} de regalo!` : `Con este pedido llevarás ${club.sellos} de ${club.meta} sellos`}</div>
             <div>${dots}</div>
+            <div style="font:13px/1.5 ${SANS};color:${C.goldSoft};padding:2px 0 8px;">Tu sello se suma cuando recibas tu pedido.</div>
             ${button(club.url, 'Ver mi tarjeta', C.gold).replace('margin:0 8px 8px 0', 'margin:6px 0 0')}
           </td></tr>
         </table>
@@ -352,7 +353,7 @@ export function customerEmail(o: Order, origin: string, club?: ClubInfo) {
     '',
     `Entrega: ${c.entrega} · ${when(o)} · Pago: ${c.pago}`,
     o.premio ? `Premio Golden Club: ${o.premio.caja} de regalo.` : '',
-    club ? `Golden Club: ${club.gano ? `¡ganaste una ${club.gano} de regalo!` : `llevas ${club.sellos} de ${club.meta} sellos`} · ${club.url}` : '',
+    club ? `Golden Club: ${club.gano ? `con este pedido ganarás tu ${club.gano} de regalo` : `con este pedido llevarás ${club.sellos} de ${club.meta} sellos`} (se suma al recibirlo) · ${club.url}` : '',
     'Te escribimos pronto para confirmar. — Golden Bites',
   ].join('\n');
 

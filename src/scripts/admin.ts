@@ -49,7 +49,7 @@ const ST: Record<Estado, { label: string; icon: string; hint: string; next?: Est
   confirmado: { label: 'Confirmado', icon: '📋', hint: 'Listos para hornear', next: 'horneando', action: 'A hornear', toast: 'Pedido confirmado' },
   horneando: { label: 'Horneando', icon: '🔥', hint: 'En el horno ahora', next: 'listo', action: '¡Ya salieron!', toast: 'Al horno' },
   listo: { label: 'Listo', icon: '✅', hint: 'Empacados, por entregar', next: 'entregado', action: 'Entregar', toast: '¡Listo para entregar!' },
-  entregado: { label: 'Entregado', icon: '🎁', hint: 'Ya en manos del cliente', toast: 'Entregado' },
+  entregado: { label: 'Entregado', icon: '🎁', hint: 'Ya en manos del cliente', toast: 'Entregado · +1 sello Golden Club' },
   cancelado: { label: 'Cancelado', icon: '✕', hint: '', toast: 'Pedido cancelado' },
 };
 const FLOW: Estado[] = ['nuevo', 'confirmado', 'horneando', 'listo', 'entregado'];

@@ -19,7 +19,7 @@ import { customerEmail, ownerEmail, type Order } from '../_lib/emails';
 import { mailProvider, sendMails, type MailEnv } from '../_lib/mailer';
 import { applied, markUsed, validateFor, type DiscountEnv } from '../_lib/discount-store';
 import { saveOrder, type OrdersEnv } from '../_lib/orders-db';
-import { cardUrl, cardView, checkPremio, ensureCard, previewAfterStamp, stampOrder, usePremio } from '../_lib/club';
+import { cardUrl, cardView, checkPremio, ensureCard, previewAfterStamp, usePremio } from '../_lib/club';
 import { pushUpdate, type WalletEnv } from '../_lib/gwallet';
 import { isPremioCode, nivelDe } from '../../src/data/loyalty';
 
@@ -151,8 +151,8 @@ export const onRequestPost = async ({ request, env, waitUntil }: { request: Requ
 
   const origin = new URL(request.url).origin;
 
-  // Golden Club: la tarjeta existe desde antes de mandar el correo, para poner su enlace;
-  // el sello se guarda junto con el pedido
+  // Golden Club: la tarjeta existe desde antes de mandar el correo, para poner su enlace.
+  // El sello NO se da aquí: llega cuando el pedido se marca como Entregado en el panel.
   const card = env.GB_DB ? await ensureCard(env.GB_DB, order.customer.telefono, order.customer.nombre, order.customer.email).catch((e) => (console.error('club card failed', e), null)) : null;
   const preview = card ? previewAfterStamp(card) : null;
   const clubInfo = card && preview
@@ -167,13 +167,11 @@ export const onRequestPost = async ({ request, env, waitUntil }: { request: Requ
     await saveOrder(env, order).catch((e) => console.error('saveOrder failed', order.folio, e));
     if (!env.GB_DB) return;
     try {
-      if (premioCode) await usePremio(env.GB_DB, premioCode, order.folio);
-      const stamped = await stampOrder(env.GB_DB, { folio: order.folio, ...order.customer });
-      if (stamped) {
-        const view = await cardView(env.GB_DB, stamped);
-        const push = pushUpdate(env, view, origin).catch((e) => console.error('wallet push failed', e));
-        if (waitUntil) waitUntil(push);
-        else await push;
+      if (premioCode) {
+        await usePremio(env.GB_DB, premioCode, order.folio);
+        const view = card ? await cardView(env.GB_DB, card) : null;
+        const push = view ? pushUpdate(env, view, origin).catch((e) => console.error('wallet push failed', e)) : null;
+        if (push) waitUntil ? waitUntil(push) : await push;
       }
     } catch (e) {
       console.error('club stamp failed', order.folio, e);

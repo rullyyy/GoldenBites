@@ -3,7 +3,7 @@
  * GET   /api/admin/orders?from=AAAA-MM-DD&to=AAAA-MM-DD   (calendario)
  * PATCH /api/admin/orders?folio=GB-…   body: { estado?, pagado?, nota_admin? }
  *
- * Golden Club: cancelar un pedido le quita su sello; reactivarlo se lo regresa.
+ * Golden Club: el sello se da al pasar el pedido a Entregado y se quita si sale de Entregado.
  */
 import { getOrder, listOrders, updateOrder, type OrdersEnv } from '../../_lib/orders-db';
 import { cardView, getCard, stampOrder, unstampOrder } from '../../_lib/club';
@@ -42,8 +42,8 @@ export const onRequestPatch = async ({ request, env, waitUntil }: Ctx) => {
   // sello del Golden Club según el cambio de estado
   if (body?.estado && before.estado !== r.estado) {
     try {
-      if (r.estado === 'cancelado') await unstampOrder(db, folio);
-      else if (before.estado === 'cancelado') await stampOrder(db, r);
+      if (r.estado === 'entregado') await stampOrder(db, r);
+      else if (before.estado === 'entregado') await unstampOrder(db, folio);
       const card = await getCard(db, tel10Of(r.telefono));
       if (card) {
         const push = pushUpdate(env, await cardView(db, card), new URL(request.url).origin).catch((e) => console.error('wallet push failed', e));
