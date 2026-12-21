@@ -39,7 +39,9 @@ const ESTADOS: { id: Estado; label: string; next?: string }[] = [
   { id: 'entregado', label: 'Entregado' },
   { id: 'cancelado', label: 'Cancelado' },
 ];
-const nextOf = (e: Estado) => ESTADOS[ESTADOS.findIndex((s) => s.id === e) + 1]?.id;
+/** Siguiente paso del flujo Nuevo → … → Entregado. Entregado y Cancelado no tienen siguiente (nunca se cancela con este botón). */
+const FLOW: Estado[] = ['nuevo', 'confirmado', 'horneando', 'listo', 'entregado'];
+const nextOf = (e: Estado): Estado | undefined => (e === 'entregado' || e === 'cancelado' ? undefined : FLOW[FLOW.indexOf(e) + 1]);
 
 const cookieById = new Map(cookies.map((c) => [c.id, c]));
 const boxById = new Map(boxes.map((b) => [b.id, b]));
@@ -106,7 +108,7 @@ function card(p: Pedido) {
     ${p.entrega === 'A domicilio' && p.direccion ? `<p class="adm-addr">📍 ${esc(p.direccion)}</p>` : ''}
     ${p.notas ? `<p class="adm-note">💬 ${esc(p.notas)}</p>` : ''}
     <div class="adm-controls">
-      ${next && p.estado !== 'cancelado' ? `<button type="button" class="adm-next" data-set="${next}">${st.next} →</button>` : ''}
+      ${next && st.next ? `<button type="button" class="adm-next" data-set="${next}">${st.next} →</button>` : ''}
       <label class="adm-paid"><input type="checkbox" data-paid ${p.pagado ? 'checked' : ''} /> Pagado</label>
       <select data-estado aria-label="Estado">
         ${ESTADOS.map((s) => `<option value="${s.id}" ${s.id === p.estado ? 'selected' : ''}>${s.label}</option>`).join('')}
