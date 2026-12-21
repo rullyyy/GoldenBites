@@ -6,9 +6,12 @@ import { credits } from '../data/menu';
 interface Props {
   title?: string;
   description?: string;
+  /** páginas privadas: que no salgan en Google */
+  noindex?: boolean;
 }
 const {
   title = 'Golden Bites · Galletas gourmet en Hermosillo',
+  noindex = false,
   description = 'Galletas gourmet hechas a mano en Hermosillo. Arma tu caja con tus sabores favoritos y haz tu pedido en línea: pick-up o entrega a domicilio.',
 } = Astro.props;
 ---
@@ -20,6 +23,7 @@ const {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
     <meta name="theme-color" content="#f7f5ec" />
     <meta name="author" content={credits.name} />
     <link rel="author" href="/humans.txt" />

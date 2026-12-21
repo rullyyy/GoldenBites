@@ -28,9 +28,9 @@ const sizes = [...boxes, { id: 'loose', name: 'Sueltas', slots: 0, cols: 4, note
         <fieldset class="sizes">
           <legend><span class="step">1</span> Tamaño</legend>
           <div class="sizes__row">
-            {sizes.map((s, i) => (
+            {sizes.map((s) => (
               <label class="size">
-                <input type="radio" name="box-size" value={s.id} checked={i === 1} />
+                <input type="radio" name="box-size" value={s.id} checked={s.id === 'box6'} />
                 <span class="size__card">
                   <span class="size__icon" aria-hidden="true" style={`--cols:${s.cols}`}>
                     {Array.from({ length: s.slots || 3 }, () => <i />)}
@@ -182,7 +182,7 @@ const sizes = [...boxes, { id: 'loose', name: 'Sueltas', slots: 0, cols: 4, note
   /* sizes */
   .sizes__row {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 10px;
   }
   .size input {
@@ -190,10 +190,15 @@ const sizes = [...boxes, { id: 'loose', name: 'Sueltas', slots: 0, cols: 4, note
     opacity: 0;
     pointer-events: none;
   }
+  .size {
+    display: grid;
+  }
   .size__card {
+    height: 100%;
     display: flex;
     flex-direction: column;
     align-items: center;
+    text-align: center;
     gap: 4px;
     padding: 14px 8px 12px;
     border-radius: 20px;
@@ -356,7 +361,7 @@ const sizes = [...boxes, { id: 'loose', name: 'Sueltas', slots: 0, cols: 4, note
   /* stage */
   .stage {
     position: sticky;
-    top: 90px;
+    top: calc(90px + var(--notice-h, 0px));
     padding: 22px;
     border-radius: 34px;
     background: radial-gradient(120% 90% at 50% 0%, #4c3022 0%, #2e1b12 100%);
@@ -634,10 +639,13 @@ const sizes = [...boxes, { id: 'loose', name: 'Sueltas', slots: 0, cols: 4, note
     }
   }
   @media (max-width: 520px) {
-    .sizes__row,
     .flavors__grid {
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 6px;
+    }
+    .sizes__row {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 5px;
     }
     .size__card {
       padding: 10px 4px;
@@ -647,7 +655,8 @@ const sizes = [...boxes, { id: 'loose', name: 'Sueltas', slots: 0, cols: 4, note
       display: none;
     }
     .size__name {
-      font-size: 0.8rem;
+      font-size: 0.78rem;
+      line-height: 1.15;
     }
     .flavor {
       padding: 8px 2px 10px;

@@ -56,6 +56,8 @@ const subtotal = (o: Order) => o.items.reduce((s, it) => s + priceOf(it.cookies)
 const shipCost = (o: Order) => (o.customer.entrega === 'A domicilio' ? shippingCost(o.customer.zona, subtotal(o)) : 0);
 const discountOf = (o: Order) => o.descuento?.monto ?? 0;
 const total = (o: Order) => subtotal(o) - discountOf(o) + shipCost(o);
+/** Totales tal como salen en los correos (para guardarlos igual en la base de datos). */
+export const orderTotals = (o: Order) => ({ subtotal: subtotal(o), descuento: discountOf(o), envio: shipCost(o), total: total(o) });
 const discountLabel = (o: Order) => (o.descuento ? `Descuento ${o.descuento.codigo} (${o.descuento.pct}%)` : '');
 const zoneName = (o: Order) => {
   const name = shipping.zones.find((z) => z.id === o.customer.zona)?.name ?? '';

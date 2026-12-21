@@ -75,3 +75,41 @@ una vez por cliente. Se suma con el envío gratis.
 
 **Conectar el KV (una vez):** crea el espacio `GB_DESCUENTOS` en Cloudflare → *Storage & Databases* → *KV* y
 pega su ID en `wrangler.toml`, sección `[[kv_namespaces]]`.
+
+## Panel de administración (`/admin`)
+
+`goldenbiteshmo.com/admin` muestra los pedidos por día (con estado, pagado y nota interna) y un
+calendario con la **lista de horneado** de cada día. Cada pedido que entra se guarda en Cloudflare D1
+(`GB_DB`) además de mandarse por correo; si la base falla, el correo sale igual.
+
+Estados: Nuevo → Confirmado → Horneando → Listo → Entregado (o Cancelado). Los cancelados no cuentan
+en la lista de horneado. Los pedidos de antes de conectar la base solo están en los correos.
+
+**Quién entra:** la puerta es Cloudflare Access. Pide el correo y manda un código de un solo uso; solo
+los correos de la regla entran. Además, la API revisa en cada llamada el pase firmado de Access.
+
+### Conectar (una vez, en el panel de Cloudflare)
+
+1. **Base de datos:** *Storage & Databases* → *D1* → *Create* → nombre `goldenbites`. Copia su
+   *Database ID* a `wrangler.toml` (`[[d1_databases]]` → `database_id`).
+2. **Tablas:** en la base `goldenbites` → *Console*, pega y corre el contenido de
+   `migrations/0001_pedidos.sql`.
+3. **Puerta:** *Zero Trust* → *Access* → *Applications* → *Add an application* → *Self-hosted*.
+   - Dominios: `goldenbiteshmo.com/admin` y `goldenbiteshmo.com/api/admin`.
+   - Política *Allow* → *Include* → *Emails* → los correos de quienes administran.
+   - Método de entrada: *One-time PIN*.
+4. Copia de esa aplicación el *Application Audience (AUD) Tag* a `ACCESS_AUD` y tu dominio de equipo
+   (p. ej. `goldenbites.cloudflareaccess.com`) a `ACCESS_TEAM_DOMAIN`, en `wrangler.toml`.
+
+Hasta llenar el paso 4, la API del panel no deja entrar a nadie.
+
+### Probarlo en tu compu
+
+```
+npx wrangler d1 migrations apply goldenbites --local
+npm run build
+npx wrangler pages dev dist --port 8788
+node tools/seed-admin.mjs          # pedidos de ejemplo (necesita DRY_RUN=1 y ADMIN_DEV=1 en .dev.vars)
+```
+
+Luego abre `http://localhost:8788/admin`. La base local vive en `.wrangler/` y no toca la real.

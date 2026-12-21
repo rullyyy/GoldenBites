@@ -1,12 +1,29 @@
 ---
 import GB from './GB.astro';
+import { vacation, vacationNotice, resumeLabel } from '../data/vacation';
 interface Props {
   current?: 'inicio' | 'pedido';
 }
 const { current = 'inicio' } = Astro.props;
+// se arma al publicar; el script de abajo lo quita solo cuando ya volvimos
+const showNotice = vacation.active && vacationNotice();
+const back = resumeLabel();
 ---
 
 <header class="nav" data-nav>
+  {
+    showNotice && (
+      <p class="nav__notice" data-vacation-notice data-resume={vacation.resume} role="status">
+        <span aria-hidden="true">🎄</span>
+        <span class="nav__notice-long">
+          Estamos de vacaciones: entregamos a partir del <b>{back}</b>. ¡Puedes hacer tu pedido desde ya!
+        </span>
+        <span class="nav__notice-short">
+          Entregas desde el <b>{back.replace(/^\S+\s/, '')}</b> · ya puedes pedir
+        </span>
+      </p>
+    )
+  }
   <div class="nav__inner wrap">
     <a href="/" class="nav__brand" aria-label="Golden Bites, inicio">
       <GB size="48px" />
@@ -24,7 +41,43 @@ const { current = 'inicio' } = Astro.props;
   </div>
 </header>
 
+<script is:inline>
+  (() => {
+    const n = document.querySelector('[data-vacation-notice]');
+    const today = new Date(Date.now() - 7 * 3600 * 1000).toISOString().slice(0, 10);
+    if (!n) return;
+    if (today >= n.dataset.resume) return n.remove();
+    // el alto real del aviso (cambia si el texto ocupa dos renglones) recorre el contenido
+    const fit = () => document.documentElement.style.setProperty('--notice-h', n.offsetHeight - 2 + 'px');
+    fit();
+    addEventListener('resize', fit);
+  })();
+</script>
+
 <style>
+  .nav__notice {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    margin: -14px 0 12px;
+    padding: 8px 16px;
+    background: var(--cocoa);
+    color: var(--cream);
+    font-size: 0.9rem;
+    line-height: 1.3;
+    text-align: center;
+  }
+  .nav__notice b {
+    color: var(--gold);
+  }
+  .nav__notice-short {
+    display: none;
+  }
+  /* el aviso hace más alto el menú: se recorre el contenido */
+  :global(:root:has(.nav__notice)) {
+    --notice-h: 34px;
+  }
   .nav {
     position: fixed;
     inset: 0 0 auto 0;
@@ -108,6 +161,16 @@ const { current = 'inicio' } = Astro.props;
     }
   }
   @media (max-width: 760px) {
+    .nav__notice-long {
+      display: none;
+    }
+    .nav__notice-short {
+      display: inline;
+    }
+    .nav__notice {
+      font-size: 0.82rem;
+      padding-inline: 10px;
+    }
     .nav__links {
       display: none;
     }

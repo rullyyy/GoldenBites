@@ -23,7 +23,7 @@ const steps = [
 <style>
   .stepper {
     position: sticky;
-    top: 76px;
+    top: calc(76px + var(--notice-h, 0px));
     z-index: 40;
     padding-block: 10px;
     background: color-mix(in srgb, var(--cream) 90%, transparent);
@@ -107,7 +107,7 @@ const steps = [
   }
   @media (max-width: 560px) {
     .stepper {
-      top: 68px;
+      top: calc(68px + var(--notice-h, 0px));
     }
     .stepper__btn {
       flex-direction: column;

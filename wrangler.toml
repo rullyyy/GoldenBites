@@ -10,8 +10,18 @@ compatibility_flags = ["nodejs_compat"]
 MAIL_FROM = "pedidos@goldenbiteshmo.com"
 # Buzón donde te llegan los pedidos y a donde contestan los clientes.
 ORDER_TO = "goldenbites.hmo@gmail.com"
+# Panel /admin: puerta de Cloudflare Access (Zero Trust → Access → Applications).
+# Los dos valores salen de esa aplicación; ver "Panel de administración" en el README.
+ACCESS_TEAM_DOMAIN = "goldenbites.cloudflareaccess.com"
+ACCESS_AUD = "4604debc81c187367c8563ea5b0f15e947471eb9aa1dd7f82e1a541a56d3dc26"
 
 # Quién ya usó cada código de descuento (ver src/data/discounts.ts y el README)
 [[kv_namespaces]]
 binding = "GB_DESCUENTOS"
 id = "7ae70b1d46bb48c4b27d867399d6eb71"
+
+# Pedidos guardados para el panel /admin (tablas en migrations/)
+[[d1_databases]]
+binding = "GB_DB"
+database_name = "goldenbites"
+database_id = "5acdf0e5-f643-4166-8ebb-b985ac8fe14c"

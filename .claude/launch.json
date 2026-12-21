@@ -4,14 +4,36 @@
     {
       "name": "golden-bites",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "port": 4321
     },
     {
       "name": "golden-bites-fresh",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["astro", "dev", "--port", "4330", "--force"],
+      "runtimeArgs": [
+        "astro",
+        "dev",
+        "--port",
+        "4330",
+        "--force"
+      ],
       "port": 4330
+    },
+    {
+      "name": "golden-bites-full",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "wrangler",
+        "pages",
+        "dev",
+        "dist",
+        "--port",
+        "8788"
+      ],
+      "port": 8788
     }
   ]
 }

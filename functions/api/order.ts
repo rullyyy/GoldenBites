@@ -10,15 +10,18 @@
  *   ORDER_TO            (opcional) a dónde llegan los pedidos; por defecto MAIL_FROM
  *   DRY_RUN             (opcional) "1" = no envía, regresa el HTML para revisarlo
  *   GB_DESCUENTOS       (binding de KV) quién ya usó cada código de descuento
+ *   GB_DB               (binding de D1) guarda el pedido para el panel /admin
  */
 import { boxes, business, cookies } from '../../src/data/menu';
 import { zoneFor } from '../../src/data/delivery';
+import { isVacationDay, resumeLabel } from '../../src/data/vacation';
 import { customerEmail, ownerEmail, type Order } from '../_lib/emails';
 import { mailProvider, sendMails, type MailEnv } from '../_lib/mailer';
 import { applied, markUsed, validateFor, type DiscountEnv } from '../_lib/discount-store';
+import { saveOrder, type OrdersEnv } from '../_lib/orders-db';
 
 
-interface Env extends MailEnv, DiscountEnv {
+interface Env extends MailEnv, DiscountEnv, OrdersEnv {
   TURNSTILE_SECRET?: string;
   ORDER_TO?: string;
   DRY_RUN?: string;
@@ -75,6 +78,7 @@ function parseOrder(raw: any): Order | string {
   if (customer.telefono.replace(/\D/g, '').length < 10) return 'Revisa tu teléfono.';
   if (!EMAIL_RE.test(customer.email)) return 'Revisa tu correo.';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(customer.fecha)) return 'Elige una fecha.';
+  if (isVacationDay(customer.fecha)) return `Estamos de vacaciones: elige una fecha a partir del ${resumeLabel()}.`;
   if (customer.entrega === 'A domicilio') {
     // la zona se calcula aquí con las coordenadas del pin; lo que diga el navegador no cuenta
     const lat = Number(c.lat);
@@ -139,7 +143,13 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
   const owner = ownerEmail(order, origin);
   const client = customerEmail(order, origin);
 
-  if (env.DRY_RUN === '1') return json({ ok: true, folio: order.folio, dryRun: true, owner, client });
+  // guardar en el panel nunca debe tumbar el pedido: si falla, igual te llega el correo
+  const store = () => saveOrder(env, order).catch((e) => console.error('saveOrder failed', order.folio, e));
+
+  if (env.DRY_RUN === '1') {
+    await store();
+    return json({ ok: true, folio: order.folio, dryRun: true, owner, client });
+  }
 
   const fromEmail = env.MAIL_FROM || env.GMAIL_USER;
   if (!mailProvider(env) || !fromEmail) return json({ ok: false, error: 'Falta configurar el correo.' }, 500);
@@ -166,6 +176,7 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
     // lo que importa es que el pedido te llegue a ti; si solo falla la confirmación, el pedido sigue válido
     if (!toOwner) return json(failed, 502);
     if (!toClient) console.error('customer email failed', order.folio);
+    await store();
     // el pedido ya te llegó: el código queda usado para este cliente
     if (discount) await markUsed(env, discount, order.customer.telefono, order.customer.email, order.folio).catch((e) => console.error('markUsed failed', e));
   } catch (e) {

@@ -102,7 +102,7 @@ const crumbLayout = crumbs.slice(0, 5 + ringAngles.length).map((c, i) => {
   .hero {
     position: relative;
     min-height: 100svh;
-    padding-top: 110px;
+    padding-top: calc(110px + var(--notice-h, 0px));
     padding-bottom: 60px;
     overflow: hidden;
     display: flex;
@@ -314,7 +314,7 @@ const crumbLayout = crumbs.slice(0, 5 + ringAngles.length).map((c, i) => {
 
   @media (max-width: 900px) {
     .hero {
-      padding-top: 96px;
+      padding-top: calc(96px + var(--notice-h, 0px));
       min-height: auto;
     }
     .hero__inner {

@@ -1,0 +1,588 @@
+---
+/**
+ * Panel de Golden Bites. En producción lo protege Cloudflare Access (ver README):
+ * la página no trae datos; todo llega de /api/admin/*, que revisa el pase en cada llamada.
+ */
+import Base from '../layouts/Base.astro';
+import GB from '../components/GB.astro';
+---
+
+<Base title="Panel · Golden Bites" description="Panel de administración de Golden Bites." noindex>
+  <div class="adm" data-admin>
+    <header class="adm-top">
+      <a href="/" class="adm-brand" aria-label="Ir a la página">
+        <GB size="40px" />
+        <span class="adm-brand__name">Panel <em>Golden Bites</em></span>
+      </a>
+      <nav class="adm-tabs" role="tablist" aria-label="Secciones">
+        <button type="button" role="tab" data-tab="pedidos" aria-selected="true">Pedidos <span class="adm-badge" data-new-count hidden></span></button>
+        <button type="button" role="tab" data-tab="calendario" aria-selected="false">Calendario</button>
+      </nav>
+      <button type="button" class="adm-refresh" data-refresh aria-label="Actualizar">↻</button>
+    </header>
+
+    <p class="adm-alert" data-alert role="alert" hidden></p>
+
+    <!-- Pedidos -->
+    <section class="adm-view" data-view="pedidos">
+      <div class="adm-filters" role="radiogroup" aria-label="Mostrar">
+        <button type="button" data-vista="activos" aria-pressed="true">Por hacer</button>
+        <button type="button" data-vista="entregado" aria-pressed="false">Entregados</button>
+        <button type="button" data-vista="cancelado" aria-pressed="false">Cancelados</button>
+        <button type="button" data-vista="todos" aria-pressed="false">Todos</button>
+      </div>
+      <div data-list aria-live="polite"></div>
+    </section>
+
+    <!-- Calendario -->
+    <section class="adm-view" data-view="calendario" hidden>
+      <div class="adm-cal">
+        <div class="adm-cal__head">
+          <button type="button" data-month="-1" aria-label="Mes anterior">‹</button>
+          <h2 data-month-label></h2>
+          <button type="button" data-month="1" aria-label="Mes siguiente">›</button>
+          <button type="button" class="adm-today" data-month="0">Hoy</button>
+        </div>
+        <div class="adm-cal__dow" aria-hidden="true">
+          <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span>
+        </div>
+        <div class="adm-cal__grid" data-grid></div>
+      </div>
+      <div class="adm-day" data-day></div>
+    </section>
+  </div>
+</Base>
+
+<script>
+  import { initAdmin } from '../scripts/admin';
+  initAdmin();
+</script>
+
+<style is:global>
+  .adm {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 0 16px 80px;
+    min-height: 100svh;
+  }
+  .adm-top {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 0;
+    background: color-mix(in srgb, var(--cream) 92%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .adm-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+    margin-right: auto;
+    text-decoration: none;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1.2rem;
+  }
+  .adm-brand em {
+    font-style: normal;
+    color: var(--pink);
+  }
+  .adm-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 999px;
+    background: rgba(59, 36, 24, 0.07);
+  }
+  .adm-tabs button,
+  .adm-filters button {
+    border: 0;
+    background: transparent;
+    padding: 10px 18px;
+    border-radius: 999px;
+    font-weight: 700;
+    color: var(--cocoa);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .adm-tabs button[aria-selected='true'] {
+    background: var(--cocoa);
+    color: var(--cream);
+  }
+  .adm-badge {
+    display: inline-grid;
+    place-items: center;
+    min-width: 22px;
+    height: 22px;
+    margin-left: 4px;
+    padding-inline: 6px;
+    border-radius: 999px;
+    background: var(--pink);
+    color: #fff;
+    font-size: 0.78rem;
+  }
+  .adm-refresh {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--blush);
+    font-size: 1.3rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .adm-refresh.is-busy {
+    animation: adm-spin 0.8s linear infinite;
+  }
+  @keyframes adm-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  .adm-alert {
+    margin: 8px 0 16px;
+    padding: 14px 18px;
+    border-radius: 16px;
+    background: var(--blush);
+    font-weight: 600;
+  }
+  .adm-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 8px 0 18px;
+  }
+  .adm-filters button {
+    box-shadow: inset 0 0 0 2px rgba(59, 36, 24, 0.12);
+  }
+  .adm-filters button[aria-pressed='true'] {
+    background: var(--blush);
+    box-shadow: inset 0 0 0 2px var(--pink);
+  }
+  .adm-empty {
+    padding: 48px 16px;
+    text-align: center;
+    color: var(--cocoa-soft);
+    font-family: var(--font-hand);
+    font-size: 1.5rem;
+  }
+
+  /* grupo por día */
+  .adm-dayhead {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin: 26px 0 10px;
+  }
+  .adm-dayhead h3 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+  }
+  .adm-dayhead h3::first-letter {
+    text-transform: uppercase;
+  }
+  .adm-dayhead small {
+    color: var(--cocoa-soft);
+    font-weight: 600;
+  }
+  .adm-dayhead .is-late {
+    color: var(--pink-deep);
+  }
+  .adm-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+    gap: 12px;
+  }
+
+  /* tarjeta de pedido */
+  .adm-card {
+    display: grid;
+    gap: 10px;
+    padding: 16px;
+    border-radius: 22px;
+    background: #fffdf7;
+    box-shadow: 0 1px 0 rgba(59, 36, 24, 0.06), 0 10px 30px -18px rgba(59, 36, 24, 0.35);
+    border-left: 6px solid var(--st, var(--gold));
+    min-width: 0;
+  }
+  .adm-card[data-estado='nuevo'] {
+    --st: var(--pink);
+  }
+  .adm-card[data-estado='confirmado'] {
+    --st: var(--gold);
+  }
+  .adm-card[data-estado='horneando'] {
+    --st: #d98b3a;
+  }
+  .adm-card[data-estado='listo'] {
+    --st: #5f9a6b;
+  }
+  .adm-card[data-estado='entregado'] {
+    --st: #9b8b80;
+    opacity: 0.85;
+  }
+  .adm-card[data-estado='cancelado'] {
+    --st: #c9bcb3;
+    opacity: 0.6;
+  }
+  .adm-card__top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .adm-card__name {
+    margin: 0;
+    margin-right: auto;
+    font-size: 1.15rem;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+  }
+  .adm-card__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    font-size: 0.9rem;
+    color: var(--cocoa-soft);
+    font-weight: 600;
+  }
+  .adm-card__meta b {
+    color: var(--cocoa);
+  }
+  .adm-pill {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    background: color-mix(in srgb, var(--st) 18%, white);
+    color: color-mix(in srgb, var(--st) 70%, black);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .adm-items {
+    margin: 0;
+    padding: 10px 12px;
+    list-style: none;
+    border-radius: 14px;
+    background: var(--cream);
+    display: grid;
+    gap: 6px;
+    font-size: 0.92rem;
+  }
+  .adm-items b {
+    font-weight: 800;
+  }
+  .adm-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    font-weight: 700;
+  }
+  .adm-total strong {
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+  }
+  .adm-total small {
+    color: var(--cocoa-soft);
+    font-weight: 600;
+  }
+  .adm-note {
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: var(--blush-soft);
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+  }
+  .adm-addr {
+    margin: 0;
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+  }
+  .adm-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .adm-actions a,
+  .adm-actions button,
+  .adm-next {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 14px;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(59, 36, 24, 0.07);
+    color: var(--cocoa);
+    font-weight: 700;
+    font-size: 0.88rem;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .adm-next {
+    background: var(--cocoa);
+    color: var(--cream);
+    padding: 11px 16px;
+    font-size: 0.95rem;
+  }
+  .adm-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .adm-controls select {
+    padding: 9px 34px 9px 12px;
+    border: 2px solid rgba(59, 36, 24, 0.12);
+    border-radius: 999px;
+    background: var(--cream)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%233b2418' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")
+      no-repeat right 12px center;
+    appearance: none;
+    font-weight: 700;
+    color: var(--cocoa);
+  }
+  .adm-paid {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 14px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 0.88rem;
+    cursor: pointer;
+    background: rgba(59, 36, 24, 0.07);
+  }
+  .adm-paid input {
+    width: 18px;
+    height: 18px;
+    accent-color: #5f9a6b;
+  }
+  .adm-paid:has(input:checked) {
+    background: #e2f0e4;
+    color: #2f6a3c;
+  }
+  .adm-card details summary {
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 0.88rem;
+    color: var(--cocoa-soft);
+  }
+  .adm-card details[open] summary {
+    margin-bottom: 8px;
+  }
+  .adm-card textarea {
+    width: 100%;
+    min-height: 70px;
+    padding: 10px 12px;
+    border: 2px solid rgba(59, 36, 24, 0.12);
+    border-radius: 14px;
+    background: var(--cream);
+    font: inherit;
+    font-size: 0.9rem;
+    resize: vertical;
+  }
+  .adm-small {
+    font-size: 0.8rem;
+    color: var(--cocoa-soft);
+  }
+  .adm-card.is-saving {
+    opacity: 0.6;
+    pointer-events: none;
+  }
+
+  /* calendario */
+  .adm-view[data-view='calendario']:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+  .adm-cal {
+    padding: 16px;
+    border-radius: 24px;
+    background: #fffdf7;
+    box-shadow: 0 10px 30px -18px rgba(59, 36, 24, 0.35);
+  }
+  .adm-cal__head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .adm-cal__head h2 {
+    margin: 0 auto 0 4px;
+    order: -1;
+    font-family: var(--font-display);
+    font-size: 1.4rem;
+  }
+  .adm-cal__head h2::first-letter {
+    text-transform: uppercase;
+  }
+  .adm-cal__head button {
+    min-width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(59, 36, 24, 0.07);
+    font-weight: 800;
+    font-size: 1.1rem;
+    cursor: pointer;
+  }
+  .adm-cal__head .adm-today {
+    padding-inline: 14px;
+    font-size: 0.88rem;
+  }
+  .adm-cal__dow,
+  .adm-cal__grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .adm-cal__dow {
+    margin-bottom: 4px;
+    text-align: center;
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: var(--cocoa-soft);
+    text-transform: uppercase;
+  }
+  .adm-cal__day {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 2px;
+    min-height: 64px;
+    padding: 6px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--cream);
+    text-align: left;
+    color: var(--cocoa);
+    cursor: pointer;
+  }
+  .adm-cal__day.is-out {
+    opacity: 0.35;
+  }
+  .adm-cal__day.is-vac {
+    background: repeating-linear-gradient(135deg, var(--cream) 0 6px, rgba(59, 36, 24, 0.05) 6px 12px);
+  }
+  .adm-cal__day.is-today .adm-cal__n {
+    background: var(--pink);
+    color: #fff;
+  }
+  .adm-cal__day.has-orders {
+    background: var(--blush-soft);
+  }
+  .adm-cal__day[aria-pressed='true'] {
+    box-shadow: inset 0 0 0 2px var(--cocoa);
+  }
+  .adm-cal__n {
+    display: inline-grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    font-weight: 800;
+    font-size: 0.88rem;
+  }
+  .adm-cal__info {
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .adm-cal__info b {
+    color: var(--pink-deep);
+  }
+  .adm-day {
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+  }
+  .adm-bake {
+    padding: 16px;
+    border-radius: 22px;
+    background: var(--cocoa);
+    color: var(--cream);
+  }
+  .adm-bake h3 {
+    margin: 0 0 4px;
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+  }
+  .adm-bake h3::first-letter {
+    text-transform: uppercase;
+  }
+  .adm-bake > p {
+    margin: 0 0 12px;
+    color: var(--gold-soft);
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+  .adm-bake ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 8px;
+  }
+  .adm-bake li {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+  }
+  .adm-bake img {
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
+  }
+  .adm-bake li strong {
+    font-family: var(--font-display);
+    font-size: 1.4rem;
+    color: var(--gold-soft);
+  }
+  .adm-day .adm-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  @media (max-width: 860px) {
+    .adm-view[data-view='calendario']:not([hidden]) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 560px) {
+    .adm-brand__name {
+      display: none;
+    }
+    .adm-top {
+      gap: 8px;
+    }
+    .adm-tabs button {
+      padding: 10px 12px;
+    }
+    .adm-refresh {
+      flex-shrink: 0;
+    }
+    .adm-cal {
+      padding: 10px;
+    }
+    .adm-cal__day {
+      min-height: 52px;
+      padding: 4px;
+    }
+    .adm-cal__info span {
+      display: none;
+    }
+  }
+</style>

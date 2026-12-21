@@ -29,6 +29,7 @@ export type BoxSize = {
 };
 
 export const boxes: BoxSize[] = [
+  { id: 'box2', name: 'Box 2', slots: 2, cols: 2, note: '2 galletas a elegir' },
   { id: 'box4', name: 'Box 4', slots: 4, cols: 2, note: '4 galletas a elegir' },
   { id: 'box6', name: 'Box 6', slots: 6, cols: 3, note: '6 galletas a elegir' },
   { id: 'party', name: 'Party Box', slots: 12, cols: 4, note: '12 galletas · ideal para eventos' },

@@ -1,8 +1,8 @@
 ---
 import { business, hourSlots, shipping } from '../data/menu';
 import Logo from './Logo.astro';
+import { minDeliveryDate, vacationPending, resumeLabel } from '../data/vacation';
 import GB from './GB.astro';
-const today = new Date();
 // Lista de horarios en vez del reloj del sistema (el de Android se corta y cuesta usarlo)
 const slots: { value: string; label: string }[] = [];
 for (let m = hourSlots.from * 60; m <= hourSlots.to * 60; m += hourSlots.everyMin) {
@@ -13,7 +13,9 @@ for (let m = hourSlots.from * 60; m <= hourSlots.to * 60; m += hourSlots.everyMi
     label: `${((h + 11) % 12) + 1}:${String(mi).padStart(2, '0')} ${h >= 12 ? 'p.m.' : 'a.m.'}`,
   });
 }
-const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice(0, 10);
+// el script de la página la vuelve a calcular con la fecha real del cliente
+const minDate = minDeliveryDate();
+const back = resumeLabel();
 ---
 
 <section class="order" id="pedido">
@@ -90,6 +92,9 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
           <label class="field">
             <span>Fecha deseada</span>
             <input name="fecha" type="date" required min={minDate} />
+            <small class="field__hint" data-vacation-hint hidden={!vacationPending()}>
+              🎄 Estamos de vacaciones, entregamos a partir del <b>{back}</b>.
+            </small>
           </label>
           <label class="field">
             <span>Hora aprox. <small>(opcional)</small></span>
@@ -668,6 +673,7 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
   }
   .field {
     display: grid;
+    align-content: start;
     gap: 6px;
     font-weight: 700;
     font-size: 0.92rem;
@@ -675,6 +681,13 @@ const minDate = new Date(today.getTime() + 24 * 3600 * 1000).toISOString().slice
   .field small {
     font-weight: 500;
     color: var(--cocoa-soft);
+  }
+  .field__hint {
+    font-size: 0.82rem;
+    line-height: 1.35;
+  }
+  .field__hint b {
+    color: var(--cocoa);
   }
   .field input,
   .field select,

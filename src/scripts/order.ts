@@ -14,6 +14,7 @@ import {
 import { business, shipping, shippingCost } from '../data/menu';
 import { getDelivery, resetDeliveryMap, startDeliveryMap } from './delivery-map';
 import { hideTicket, showTicket } from './ticket';
+import { isVacationDay, minDeliveryDate, resumeLabel, vacationPending } from '../data/vacation';
 import { checkDiscount, discountAmount, findDiscount, normalizeCode, type Discount } from '../data/discounts';
 
 /**
@@ -279,6 +280,14 @@ export function initOrder() {
     const fields = [...form.querySelectorAll<HTMLInputElement>('[data-step="entrega"] input, [data-step="entrega"] textarea')];
     const invalid = fields.filter((el) => !el.checkValidity());
     fields.forEach((el) => el.classList.toggle('is-invalid', invalid.includes(el)));
+    const fecha = form.querySelector<HTMLInputElement>('[name="fecha"]')!;
+    if (fecha.value && (isVacationDay(fecha.value) || fecha.value < fecha.min)) {
+      fecha.classList.add('is-invalid');
+      fecha.focus();
+      return isVacationDay(fecha.value)
+        ? `Estamos de vacaciones 🎄 Elige a partir del ${resumeLabel()}.`
+        : 'Elige una fecha a partir de mañana.';
+    }
     if (invalid.length) {
       invalid[0].focus();
       return 'Revisa los campos marcados.';
@@ -313,6 +322,12 @@ export function initOrder() {
   // el navegador puede restaurar "A domicilio" al regresar a la página: sincroniza el mapa
   syncEntrega();
   addEventListener('pageshow', syncEntrega);
+
+  // la página se arma al publicar: la fecha mínima y el aviso de vacaciones se calculan con el día de hoy
+  const fechaInput = form.querySelector<HTMLInputElement>('[name="fecha"]')!;
+  fechaInput.min = minDeliveryDate();
+  const vacHint = form.querySelector<HTMLElement>('[data-vacation-hint]');
+  if (vacHint) vacHint.hidden = !vacationPending();
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
