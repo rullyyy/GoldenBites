@@ -1,14 +1,40 @@
 ---
 /**
- * Panel de Golden Bites. En producción lo protege Cloudflare Access (ver README):
- * la página no trae datos; todo llega de /api/admin/*, que revisa el pase en cada llamada.
+ * Panel de Golden Bites. Login propio con código por correo (ver README):
+ * la página no trae datos; todo llega de /api/admin/*, que revisa la sesión en cada llamada.
  */
 import Base from '../layouts/Base.astro';
 import GB from '../components/GB.astro';
 ---
 
 <Base title="Panel · Golden Bites" description="Panel de administración de Golden Bites." noindex>
-  <div class="adm" data-admin>
+  <!-- Login: correo + código por correo -->
+  <div class="adm-login" data-login hidden>
+    <form class="adm-login__card" data-login-form novalidate>
+      <GB size="72px" />
+      <h1>Panel <em>Golden Bites</em></h1>
+      <div data-login-step="email">
+        <p>Escribe tu correo y te mandamos un código para entrar.</p>
+        <label class="adm-login__field">
+          <span>Correo</span>
+          <input type="email" name="email" autocomplete="email" inputmode="email" placeholder="tucorreo@ejemplo.com" required />
+        </label>
+        <button type="submit" class="adm-login__btn">Mandarme el código</button>
+      </div>
+      <div data-login-step="code" hidden>
+        <p data-login-sent></p>
+        <label class="adm-login__field">
+          <span>Código de 6 dígitos</span>
+          <input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="000000" class="adm-login__code" />
+        </label>
+        <button type="submit" class="adm-login__btn">Entrar</button>
+        <button type="button" class="adm-login__link" data-login-back>Usar otro correo o pedir otro código</button>
+      </div>
+      <p class="adm-login__msg" data-login-msg role="alert"></p>
+    </form>
+  </div>
+
+  <div class="adm" data-admin hidden>
     <header class="adm-top">
       <a href="/" class="adm-brand" aria-label="Ir a la página">
         <GB size="40px" />
@@ -19,6 +45,7 @@ import GB from '../components/GB.astro';
         <button type="button" role="tab" data-tab="calendario" aria-selected="false">Calendario</button>
       </nav>
       <button type="button" class="adm-refresh" data-refresh aria-label="Actualizar">↻</button>
+      <button type="button" class="adm-logout" data-logout>Salir</button>
     </header>
 
     <p class="adm-alert" data-alert role="alert" hidden></p>
@@ -59,6 +86,111 @@ import GB from '../components/GB.astro';
 </script>
 
 <style is:global>
+  .adm-login {
+    min-height: 100svh;
+    display: grid;
+    place-items: center;
+    padding: 24px 16px;
+  }
+  .adm-login[hidden],
+  .adm[hidden] {
+    display: none;
+  }
+  .adm-login__card {
+    width: min(420px, 100%);
+    display: grid;
+    justify-items: center;
+    gap: 14px;
+    padding: 32px 24px;
+    border-radius: 28px;
+    background: #fffdf7;
+    box-shadow: 0 20px 50px -24px rgba(59, 36, 24, 0.45);
+    text-align: center;
+  }
+  .adm-login__card h1 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.7rem;
+  }
+  .adm-login__card h1 em {
+    font-style: normal;
+    color: var(--pink);
+  }
+  .adm-login__card [data-login-step] {
+    width: 100%;
+    display: grid;
+    gap: 14px;
+  }
+  .adm-login__card [data-login-step][hidden] {
+    display: none;
+  }
+  .adm-login__card p {
+    margin: 0;
+    color: var(--cocoa-soft);
+    font-weight: 500;
+  }
+  .adm-login__field {
+    display: grid;
+    gap: 6px;
+    text-align: left;
+    font-weight: 700;
+    font-size: 0.92rem;
+  }
+  .adm-login__field input {
+    width: 100%;
+    padding: 14px 16px;
+    border: 2px solid rgba(59, 36, 24, 0.12);
+    border-radius: 16px;
+    background: var(--cream);
+    font: inherit;
+    font-weight: 500;
+  }
+  .adm-login__field input:focus {
+    outline: none;
+    border-color: var(--pink);
+  }
+  .adm-login__code {
+    text-align: center;
+    font-size: 1.6rem !important;
+    letter-spacing: 0.4em;
+    font-weight: 800 !important;
+  }
+  .adm-login__btn {
+    padding: 15px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--cocoa);
+    color: var(--cream);
+    font-weight: 800;
+    font-size: 1rem;
+    cursor: pointer;
+  }
+  .adm-login__btn:disabled {
+    opacity: 0.5;
+  }
+  .adm-login__link {
+    border: 0;
+    background: none;
+    color: var(--pink-deep);
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .adm-login__msg {
+    min-height: 1.2em;
+    color: var(--pink-deep) !important;
+    font-weight: 700 !important;
+  }
+  .adm-logout {
+    flex-shrink: 0;
+    height: 44px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(59, 36, 24, 0.07);
+    font-weight: 700;
+    color: var(--cocoa);
+    cursor: pointer;
+  }
   .adm {
     max-width: 1180px;
     margin: 0 auto;

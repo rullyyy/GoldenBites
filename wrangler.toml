@@ -4,16 +4,12 @@ compatibility_date = "2025-09-01"
 compatibility_flags = ["nodejs_compat"]
 
 # Variables públicas de la función de pedidos.
-# Las secretas (BREVO_API_KEY, TURNSTILE_SECRET) van en el panel de Cloudflare:
+# Las secretas (BREVO_API_KEY, TURNSTILE_SECRET, ADMIN_EMAILS) van en el panel de Cloudflare:
 # Pages → goldenbites → Settings → Variables and Secrets → tipo "Secret".
 [vars]
 MAIL_FROM = "pedidos@goldenbiteshmo.com"
 # Buzón donde te llegan los pedidos y a donde contestan los clientes.
 ORDER_TO = "goldenbites.hmo@gmail.com"
-# Panel /admin: puerta de Cloudflare Access (Zero Trust → Access → Applications).
-# Los dos valores salen de esa aplicación; ver "Panel de administración" en el README.
-ACCESS_TEAM_DOMAIN = "goldenbites.cloudflareaccess.com"
-ACCESS_AUD = "4604debc81c187367c8563ea5b0f15e947471eb9aa1dd7f82e1a541a56d3dc26"
 
 # Quién ya usó cada código de descuento (ver src/data/discounts.ts y el README)
 [[kv_namespaces]]

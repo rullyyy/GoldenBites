@@ -330,3 +330,21 @@ export function customerEmail(o: Order, origin: string) {
     text,
   };
 }
+
+/** Código para entrar al panel /admin. */
+export function adminCodeEmail(code: string, origin: string) {
+  const body = `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr><td align="center" style="padding:32px 24px;background:${C.cocoa};">
+        <div style="font:700 12px ${SANS};letter-spacing:.16em;text-transform:uppercase;color:${C.blush};">Panel Golden Bites</div>
+        <div style="font:15px ${SANS};color:${C.goldSoft};padding:10px 0 14px;">Tu código para entrar:</div>
+        <div style="font:800 40px ${SERIF};letter-spacing:.3em;color:${C.paper};">${code}</div>
+        <div style="font:13px ${SANS};color:${C.goldSoft};padding-top:16px;">Vence en 10 minutos. Si no lo pediste, ignora este correo.</div>
+      </td></tr>
+    </table>`;
+  return {
+    subject: `${code} es tu código del panel · Golden Bites`,
+    html: shell(origin, `Tu código: ${code}`, body),
+    text: `Tu código para entrar al panel de Golden Bites: ${code}\nVence en 10 minutos. Si no lo pediste, ignora este correo.`,
+  };
+}

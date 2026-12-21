@@ -83,25 +83,16 @@ calendario con la **lista de horneado** de cada día. Cada pedido que entra se g
 (`GB_DB`) además de mandarse por correo; si la base falla, el correo sale igual.
 
 Estados: Nuevo → Confirmado → Horneando → Listo → Entregado (o Cancelado). Los cancelados no cuentan
-en la lista de horneado. Los pedidos de antes de conectar la base solo están en los correos.
+en la lista de horneado. Los pedidos del 16 y 17 de dic 2026 se importaron de Gmail (nota "Importado del correo").
 
-**Quién entra:** la puerta es Cloudflare Access. Pide el correo y manda un código de un solo uso; solo
-los correos de la regla entran. Además, la API revisa en cada llamada el pase firmado de Access.
+**Base de datos:** D1 `goldenbites` (su ID va en `wrangler.toml`). Las tablas están en
+`migrations/0001_pedidos.sql`; para una base nueva se pegan en su *Console*.
 
-### Conectar (una vez, en el panel de Cloudflare)
-
-1. **Base de datos:** *Storage & Databases* → *D1* → *Create* → nombre `goldenbites`. Copia su
-   *Database ID* a `wrangler.toml` (`[[d1_databases]]` → `database_id`).
-2. **Tablas:** en la base `goldenbites` → *Console*, pega y corre el contenido de
-   `migrations/0001_pedidos.sql`.
-3. **Puerta:** *Zero Trust* → *Access* → *Applications* → *Add an application* → *Self-hosted*.
-   - Dominios: `goldenbiteshmo.com/admin` y `goldenbiteshmo.com/api/admin`.
-   - Política *Allow* → *Include* → *Emails* → los correos de quienes administran.
-   - Método de entrada: *One-time PIN*.
-4. Copia de esa aplicación el *Application Audience (AUD) Tag* a `ACCESS_AUD` y tu dominio de equipo
-   (p. ej. `goldenbites.cloudflareaccess.com`) a `ACCESS_TEAM_DOMAIN`, en `wrangler.toml`.
-
-Hasta llenar el paso 4, la API del panel no deja entrar a nadie.
+**Quién entra:** login propio en la misma página. Escriben su correo, les llega un código de 6 dígitos
+(vence en 10 minutos, 5 intentos) y quedan dentro 30 días en ese navegador. "Salir" cierra la sesión.
+Solo reciben código los correos del secreto `ADMIN_EMAILS` (Cloudflare → Workers & Pages → goldenbites →
+Settings → Variables and secrets, separados por coma). Quitar un correo de ahí le cierra la sesión.
+Los códigos y la llave de la sesión se guardan en el KV `GB_DESCUENTOS` (claves `admin:…`).
 
 ### Probarlo en tu compu
 
@@ -109,7 +100,8 @@ Hasta llenar el paso 4, la API del panel no deja entrar a nadie.
 npx wrangler d1 migrations apply goldenbites --local
 npm run build
 npx wrangler pages dev dist --port 8788
-node tools/seed-admin.mjs          # pedidos de ejemplo (necesita DRY_RUN=1 y ADMIN_DEV=1 en .dev.vars)
+node tools/seed-admin.mjs          # pedidos de ejemplo (necesita DRY_RUN=1 en .dev.vars)
 ```
 
-Luego abre `http://localhost:8788/admin`. La base local vive en `.wrangler/` y no toca la real.
+Luego abre `http://localhost:8788/admin`. Con `ADMIN_DEV=1` en `.dev.vars` entra sin login; para probar el
+login pon `ADMIN_DEV=0` y `ADMIN_EMAILS=prueba@example.com` (con `DRY_RUN=1` el código aparece ya escrito). La base local vive en `.wrangler/` y no toca la real.

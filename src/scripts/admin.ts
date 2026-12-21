@@ -133,9 +133,89 @@ function bakeList(list: Pedido[]) {
   return [...n].sort((a, b) => b[1] - a[1]);
 }
 
-export function initAdmin() {
-  const root = document.querySelector<HTMLElement>('[data-admin]');
-  if (!root) return;
+/** Pantalla de login. Llama a onIn cuando ya hay sesión. */
+function initLogin(onIn: () => void) {
+  const wrap = document.querySelector<HTMLElement>('[data-login]')!;
+  const form = wrap.querySelector<HTMLFormElement>('[data-login-form]')!;
+  const msg = wrap.querySelector<HTMLElement>('[data-login-msg]')!;
+  const stepEmail = wrap.querySelector<HTMLElement>('[data-login-step="email"]')!;
+  const stepCode = wrap.querySelector<HTMLElement>('[data-login-step="code"]')!;
+  const emailIn = form.querySelector<HTMLInputElement>('[name="email"]')!;
+  const codeIn = form.querySelector<HTMLInputElement>('[name="code"]')!;
+  emailIn.value = localStorage.getItem('gb-admin-email') ?? '';
+
+  const post = async (url: string, body: unknown) => {
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' });
+    return { status: res.status, body: await res.json().catch(() => ({})) };
+  };
+  const show = (step: 'email' | 'code') => {
+    stepEmail.hidden = step !== 'email';
+    stepCode.hidden = step !== 'code';
+    (step === 'email' ? emailIn : codeIn).focus();
+  };
+  const busy = (on: boolean) => form.querySelectorAll('button').forEach((b) => (b.disabled = on));
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    msg.textContent = '';
+    busy(true);
+    try {
+      if (!stepEmail.hidden) {
+        const email = emailIn.value.trim().toLowerCase();
+        const r = await post('/api/admin/login', { email });
+        if (!r.body.ok) return void (msg.textContent = r.body.error || 'No se pudo mandar el código.');
+        localStorage.setItem('gb-admin-email', email);
+        wrap.querySelector('[data-login-sent]')!.textContent = `Te mandamos un código a ${email}. Revisa también spam.`;
+        codeIn.value = r.body.devCode ?? '';
+        show('code');
+      } else {
+        const r = await post('/api/admin/verify', { email: emailIn.value.trim().toLowerCase(), code: codeIn.value });
+        if (!r.body.ok) return void (msg.textContent = r.body.error || 'Ese código no es correcto.');
+        wrap.hidden = true;
+        onIn();
+      }
+    } catch {
+      msg.textContent = 'Sin conexión. Intenta otra vez.';
+    } finally {
+      busy(false);
+    }
+  });
+  // al completar 6 dígitos entra solo
+  codeIn.addEventListener('input', () => {
+    codeIn.value = codeIn.value.replace(/\D/g, '').slice(0, 6);
+    if (codeIn.value.length === 6) form.requestSubmit();
+  });
+  wrap.querySelector('[data-login-back]')!.addEventListener('click', () => {
+    msg.textContent = '';
+    codeIn.value = '';
+    show('email');
+  });
+
+  return () => {
+    document.querySelector<HTMLElement>('[data-admin]')!.hidden = true;
+    wrap.hidden = false;
+    show('email');
+  };
+}
+
+export async function initAdmin() {
+  const found = document.querySelector<HTMLElement>('[data-admin]');
+  if (!found) return;
+  const root: HTMLElement = found;
+  // al entrar se recarga: así todo arranca limpio con la sesión nueva
+  const showLogin = initLogin(() => location.reload());
+  const me = await fetch('/api/admin/me', { credentials: 'same-origin' }).catch(() => null);
+  if (me?.ok) {
+    root.hidden = false;
+    start();
+  } else showLogin();
+
+  document.querySelector('[data-logout]')?.addEventListener('click', async () => {
+    await fetch('/api/admin/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => null);
+    showLogin();
+  });
+
+  function start() {
   const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
   const alertEl = $('[data-alert]');
   const listEl = $('[data-list]');
@@ -158,7 +238,10 @@ export function initAdmin() {
   async function api<T>(url: string, init?: RequestInit): Promise<T> {
     const res = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin' });
     const body = await res.json().catch(() => ({}));
-    if (res.status === 401) throw new Error('Tu sesión venció. Recarga la página para entrar otra vez.');
+    if (res.status === 401) {
+      showLogin();
+      throw new Error('Tu sesión venció. Entra otra vez.');
+    }
     if (!res.ok || !body.ok) throw new Error(body.error || `Error ${res.status}`);
     return body;
   }
@@ -384,4 +467,5 @@ export function initAdmin() {
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && refresh());
 
   setTab(tab);
+  }
 }

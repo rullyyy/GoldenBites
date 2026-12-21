@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 
 mkdirSync('tools/out', { recursive: true });
 await build({
-  entryPoints: { order: 'functions/api/order.ts', calendar: 'functions/api/calendar.ts', discount: 'functions/api/discount.ts', vacation: 'src/data/vacation.ts', auth: 'functions/_lib/admin-auth.ts', 'admin-mw': 'functions/api/admin/_middleware.ts', 'admin-orders': 'functions/api/admin/orders.ts' },
+  entryPoints: { order: 'functions/api/order.ts', calendar: 'functions/api/calendar.ts', discount: 'functions/api/discount.ts', vacation: 'src/data/vacation.ts' },
   bundle: true,
   format: 'esm',
   platform: 'neutral',
@@ -298,40 +298,72 @@ check(sent[1]?.body.replyTo?.email === 'goldenbites.hmo@gmail.com', 'brevo: si e
   check(res2.status === 200, 'base: si D1 falla, el pedido no se pierde (sale el correo)');
 }
 
-// --- /api/admin: pase de Cloudflare Access ---
+// --- /api/admin: login con código por correo ---
 {
-  const { adminEmail } = await import(pathToFileURL('tools/out/auth.mjs').href + `?t=${Date.now()}`);
-  const { onRequest: adminMw } = await import(pathToFileURL('tools/out/admin-mw.mjs').href + `?t=${Date.now()}`);
-  const team = 'gb-test.cloudflareaccess.com';
-  const aud = 'aud-123';
-  const kp = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
-  const pub = { ...(await crypto.subtle.exportKey('jwk', kp.publicKey)), kid: 'k1' };
-  const fetcher = async (url) => (url === `https://${team}/cdn-cgi/access/certs` ? new Response(JSON.stringify({ keys: [pub] })) : new Response('', { status: 404 }));
-  const b64 = (x) => Buffer.from(typeof x === 'string' ? x : JSON.stringify(x)).toString('base64url');
-  const sign = async (payload, key = kp.privateKey) => {
-    const h = b64({ alg: 'RS256', kid: 'k1' });
-    const p = b64(payload);
-    const sig = Buffer.from(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(`${h}.${p}`))).toString('base64url');
-    return `${h}.${p}.${sig}`;
-  };
-  const exp = Math.floor(Date.now() / 1000) + 600;
-  const okPayload = { aud: [aud], iss: `https://${team}`, exp, email: 'Admin@Example.com' };
-  const aenv = { ACCESS_TEAM_DOMAIN: team, ACCESS_AUD: aud };
-  const req = (tok, url = 'https://goldenbiteshmo.com/api/admin/orders') => new Request(url, { headers: tok ? { 'Cf-Access-Jwt-Assertion': tok } : {} });
+  await build({
+    entryPoints: { login: 'functions/api/admin/login.ts', verify: 'functions/api/admin/verify.ts', 'admin-mw': 'functions/api/admin/_middleware.ts', authlib: 'functions/_lib/admin-auth.ts' },
+    bundle: true, format: 'esm', platform: 'neutral', mainFields: ['module', 'main'], outdir: 'tools/out', outExtension: { '.js': '.mjs' }, logLevel: 'error',
+    plugins: [{ name: 'stub', setup(b) { b.onResolve({ filter: /^cloudflare:sockets$/ }, () => ({ path: 'stub', namespace: 'stub' })); b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export const connect = () => { throw new Error(); };' })); } }],
+  });
+  const t = Date.now();
+  const { onRequestPost: login } = await import(pathToFileURL('tools/out/login.mjs').href + `?t=${t}`);
+  const { onRequestPost: verify } = await import(pathToFileURL('tools/out/verify.mjs').href + `?t=${t}`);
+  const { onRequest: adminMw } = await import(pathToFileURL('tools/out/admin-mw.mjs').href + `?t=${t}`);
+  const { adminEmail } = await import(pathToFileURL('tools/out/authlib.mjs').href + `?t=${t}`);
+  const store = new Map();
+  const kv = { get: async (k) => store.get(k) ?? null, put: async (k, v) => void store.set(k, v), delete: async (k) => void store.delete(k) };
+  const aenv = { GB_DESCUENTOS: kv, ADMIN_EMAILS: 'Admin@Example.com, otra@example.com', DRY_RUN: '1' };
+  const site = 'https://goldenbiteshmo.com';
+  const post = (fn, path, body, headers = {}) => fn({ request: new Request(site + path, { method: 'POST', headers: { Origin: site, ...headers }, body: JSON.stringify(body) }), env: aenv });
+  const cookieOf = (res) => (res.headers.get('Set-Cookie') ?? '').split(';')[0];
+  const asAdmin = (cookie, url = site + '/api/admin/orders') => new Request(url, { headers: cookie ? { Cookie: cookie } : {} });
 
-  check((await adminEmail(req(await sign(okPayload)), aenv, fetcher)) === 'admin@example.com', 'admin: pase válido → entra');
-  check((await adminEmail(req(''), aenv, fetcher)) === null, 'admin: sin pase → fuera');
-  check((await adminEmail(req(await sign({ ...okPayload, aud: ['otra-app'] })), aenv, fetcher)) === null, 'admin: pase de otra aplicación → fuera');
-  check((await adminEmail(req(await sign({ ...okPayload, exp: 1000 })), aenv, fetcher)) === null, 'admin: pase vencido → fuera');
-  check((await adminEmail(req(await sign({ ...okPayload, iss: 'https://otro.cloudflareaccess.com' })), aenv, fetcher)) === null, 'admin: pase de otro equipo → fuera');
-  const other = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign']);
-  check((await adminEmail(req(await sign(okPayload, other.privateKey)), aenv, fetcher)) === null, 'admin: firma falsa → fuera');
-  check((await adminEmail(req(await sign(okPayload)), { ...aenv, ADMIN_EMAILS: 'otra@example.com' }, fetcher)) === null, 'admin: correo fuera de ADMIN_EMAILS → fuera');
-  check((await adminEmail(req(''), {}, fetcher)) === null, 'admin: sin configurar Access → fuera');
-  check((await adminEmail(req(''), { ADMIN_DEV: '1' }, fetcher)) === null, 'admin: ADMIN_DEV no abre fuera de localhost');
-  check((await adminEmail(req('', 'http://localhost:8788/api/admin/orders'), { ADMIN_DEV: '1' }, fetcher)) === 'local@dev', 'admin: ADMIN_DEV abre en localhost');
-  const mw = await adminMw({ request: req(''), env: aenv, next: async () => new Response('secreto'), data: {} });
-  check(mw.status === 401 && !(await mw.text()).includes('secreto'), 'admin: la API responde 401 sin pase');
+  let r = await post(login, '/api/admin/login', { email: 'nadie@example.com' });
+  let b = await r.json();
+  check(r.status === 200 && !b.devCode, 'login: correo no autorizado → misma respuesta, sin código');
+  r = await post(login, '/api/admin/login', { email: 'admin@example.com' });
+  b = await r.json();
+  check(r.status === 200 && /^\d{6}$/.test(b.devCode), 'login: correo autorizado → código de 6 dígitos');
+  const code = b.devCode;
+  r = await post(verify, '/api/admin/verify', { email: 'admin@example.com', code: code === '000000' ? '111111' : '000000' });
+  check(r.status === 401 && !r.headers.get('Set-Cookie'), 'login: código equivocado → no entra');
+  r = await post(verify, '/api/admin/verify', { email: 'admin@example.com', code });
+  const cookie = cookieOf(r);
+  check(r.status === 200 && cookie.startsWith('gb_admin='), 'login: código correcto → sesión');
+  check(/HttpOnly/.test(r.headers.get('Set-Cookie')) && /SameSite=Strict/.test(r.headers.get('Set-Cookie')), 'login: cookie HttpOnly y SameSite');
+  r = await post(verify, '/api/admin/verify', { email: 'admin@example.com', code });
+  check(r.status === 401, 'login: el código solo sirve una vez');
+  check((await adminEmail(asAdmin(cookie), aenv)) === 'admin@example.com', 'sesión: la cookie vale');
+  const cparts = cookie.slice('gb_admin='.length).split('.');
+  const s = cparts.pop();
+  const e = cparts.pop();
+  const m = cparts.join('.');
+  check((await adminEmail(asAdmin(`gb_admin=${encodeURIComponent('otra@example.com')}.${e}.${s}`), aenv)) === null, 'sesión: cambiar el correo de la cookie → fuera');
+  check((await adminEmail(asAdmin(`gb_admin=${m}.${Number(e) + 999}.${s}`), aenv)) === null, 'sesión: alargar la cookie → fuera');
+  check((await adminEmail(asAdmin(cookie), aenv, Date.now() + 31 * 864e5)) === null, 'sesión: vence a los 30 días');
+  check((await adminEmail(asAdmin(cookie), { ...aenv, ADMIN_EMAILS: 'otra@example.com' })) === null, 'sesión: si quitas el correo de ADMIN_EMAILS, ya no entra');
+  check((await adminEmail(asAdmin(''), aenv)) === null, 'sesión: sin cookie → fuera');
+  check((await adminEmail(asAdmin('', 'http://localhost:8788/api/admin/orders'), { ADMIN_DEV: '1' })) === 'local@dev', 'sesión: ADMIN_DEV abre solo en localhost');
+  check((await adminEmail(asAdmin(''), { ADMIN_DEV: '1' })) === null, 'sesión: ADMIN_DEV no abre en el sitio real');
+
+  // 5 intentos por código
+  await post(login, '/api/admin/login', { email: 'otra@example.com' });
+  for (let i = 0; i < 5; i++) await post(verify, '/api/admin/verify', { email: 'otra@example.com', code: '999999' });
+  r = await post(verify, '/api/admin/verify', { email: 'otra@example.com', code: '999999' });
+  check(/Demasiados intentos/.test((await r.json()).error), 'login: después de 5 intentos el código se anula');
+  // máximo de códigos por correo
+  let last;
+  for (let i = 0; i < 4; i++) last = await post(login, '/api/admin/login', { email: 'otra@example.com' });
+  check(last.status === 429, 'login: no deja pedir códigos sin límite');
+  r = await post(login, '/api/admin/login', { email: 'admin@example.com' }, { Origin: 'https://malo.example' });
+  check(r.status === 403, 'login: otro sitio no puede pedir códigos');
+
+  const ok = await adminMw({ request: asAdmin(cookie), env: aenv, next: async () => new Response('datos'), data: {} });
+  check(ok.status === 200 && (await ok.text()) === 'datos', 'admin: con sesión pasa a la API');
+  const no = await adminMw({ request: asAdmin(''), env: aenv, next: async () => new Response('secreto'), data: {} });
+  check(no.status === 401 && !(await no.text()).includes('secreto'), 'admin: sin sesión la API responde 401');
+  const open = await adminMw({ request: new Request(site + '/api/admin/login', { method: 'POST' }), env: aenv, next: async () => new Response('login'), data: {} });
+  check((await open.text()) === 'login', 'admin: el login queda abierto');
 }
 
 if (failures) process.exit(1);

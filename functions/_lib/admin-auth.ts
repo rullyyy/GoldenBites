@@ -1,83 +1,118 @@
 /**
- * Quién puede usar /api/admin/*.
+ * Login del panel /admin: correo + código de 6 dígitos que llega por correo.
+ * Sin contraseñas. Al poner el código bien se guarda una cookie firmada que dura 30 días.
  *
- * La puerta es Cloudflare Access (Zero Trust): antes de llegar aquí, Cloudflare pide el correo
- * y manda un código. Esta función revisa además el pase firmado que Access agrega a cada
- * petición, para que nadie pueda saltarse la puerta llamando a la API directo.
- *
- * Variables (wrangler.toml):
- *   ACCESS_TEAM_DOMAIN  p. ej. "goldenbites.cloudflareaccess.com"
- *   ACCESS_AUD          el "Application Audience (AUD) Tag" de la aplicación en Access
- *   ADMIN_EMAILS        (opcional) correos permitidos separados por coma; segunda revisión además de Access
- *   ADMIN_DEV           "1" solo en .dev.vars: deja entrar sin Access cuando corre en localhost
+ * Variables:
+ *   ADMIN_EMAILS   (secreta, en Cloudflare) correos que pueden entrar, separados por coma
+ *   GB_DESCUENTOS  (KV) guarda los códigos pendientes (10 min) y la llave con la que se firma la cookie
+ *   ADMIN_DEV      "1" solo en .dev.vars: deja entrar sin login cuando corre en localhost
  */
-export interface AdminEnv {
-  ACCESS_TEAM_DOMAIN?: string;
-  ACCESS_AUD?: string;
+import type { MailEnv } from './mailer';
+
+export interface AdminKV {
+  get(key: string): Promise<string | null>;
+  put(key: string, value: string, opts?: { expirationTtl?: number }): Promise<void>;
+  delete(key: string): Promise<void>;
+}
+export interface AdminEnv extends MailEnv {
   ADMIN_EMAILS?: string;
   ADMIN_DEV?: string;
+  GB_DESCUENTOS?: AdminKV;
 }
 
-type Jwk = JsonWebKey & { kid: string };
-let certs: { keys: Jwk[]; at: number; team: string } | null = null;
+export const COOKIE = 'gb_admin';
+export const SESSION_DAYS = 30;
+const CODE_TTL = 600; // 10 minutos
+const MAX_TRIES = 5; // intentos por código
+const MAX_CODES = 4; // códigos por correo cada 10 minutos
 
-async function keysFor(team: string, fetcher: typeof fetch) {
-  if (certs && certs.team === team && Date.now() - certs.at < 3600_000) return certs.keys;
-  const res = await fetcher(`https://${team}/cdn-cgi/access/certs`);
-  if (!res.ok) throw new Error(`certs ${res.status}`);
-  const body = (await res.json()) as { keys: Jwk[] };
-  certs = { keys: body.keys, at: Date.now(), team };
-  return body.keys;
-}
+const enc = new TextEncoder();
+const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+const sha256 = async (s: string) => hex(await crypto.subtle.digest('SHA-256', enc.encode(s)));
 
-const b64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '=')), (c) => c.charCodeAt(0));
-const json = (s: string) => JSON.parse(new TextDecoder().decode(b64url(s)));
-
-function tokenOf(request: Request) {
-  const h = request.headers.get('Cf-Access-Jwt-Assertion');
-  if (h) return h;
-  const m = /(?:^|;\s*)CF_Authorization=([^;]+)/.exec(request.headers.get('Cookie') ?? '');
-  return m?.[1] ?? '';
-}
+export const allowedEmails = (env: AdminEnv) =>
+  (env.ADMIN_EMAILS ?? '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
 
 const isLocal = (url: URL) => ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
 
-/** Correo de la administradora si la petición viene con un pase válido; null si no. */
-export async function adminEmail(request: Request, env: AdminEnv, fetcher: typeof fetch = fetch, now = Date.now()): Promise<string | null> {
-  if (env.ADMIN_DEV === '1' && isLocal(new URL(request.url))) return 'local@dev';
-
-  const team = env.ACCESS_TEAM_DOMAIN;
-  const aud = env.ACCESS_AUD;
-  if (!team || !aud) return null;
-
-  const token = tokenOf(request);
-  const parts = token.split('.');
-  if (parts.length !== 3) return null;
-  try {
-    const head = json(parts[0]);
-    const body = json(parts[1]);
-    if (head.alg !== 'RS256') return null;
-    const jwk = (await keysFor(team, fetcher)).find((k) => k.kid === head.kid);
-    if (!jwk) return null;
-    const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
-    const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64url(parts[2]), new TextEncoder().encode(`${parts[0]}.${parts[1]}`));
-    if (!ok) return null;
-
-    const auds: string[] = Array.isArray(body.aud) ? body.aud : [body.aud];
-    if (!auds.includes(aud)) return null;
-    if (body.iss !== `https://${team}`) return null;
-    if (typeof body.exp !== 'number' || body.exp * 1000 < now) return null;
-    const email = String(body.email ?? '').toLowerCase();
-    if (!email) return null;
-
-    const allow = (env.ADMIN_EMAILS ?? '')
-      .split(',')
-      .map((s) => s.trim().toLowerCase())
-      .filter(Boolean);
-    if (allow.length && !allow.includes(email)) return null;
-    return email;
-  } catch (e) {
-    console.error('access check failed', e);
-    return null;
+/** Llave para firmar la cookie: se crea sola la primera vez y vive en KV. */
+async function signingKey(kv: AdminKV) {
+  let raw = await kv.get('admin:secret');
+  if (!raw) {
+    raw = hex(crypto.getRandomValues(new Uint8Array(32)).buffer);
+    await kv.put('admin:secret', raw);
   }
+  return crypto.subtle.importKey('raw', enc.encode(raw), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+}
+
+const b64url = (b: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+async function sign(kv: AdminKV, payload: string) {
+  return b64url(await crypto.subtle.sign('HMAC', await signingKey(kv), enc.encode(payload)));
+}
+
+/** Cookie de sesión lista para Set-Cookie. */
+export async function sessionCookie(env: AdminEnv, email: string, now = Date.now()) {
+  const exp = Math.floor(now / 1000) + SESSION_DAYS * 86400;
+  const payload = `${encodeURIComponent(email)}.${exp}`;
+  const value = `${payload}.${await sign(env.GB_DESCUENTOS!, payload)}`;
+  return `${COOKIE}=${value}; Path=/; Max-Age=${SESSION_DAYS * 86400}; HttpOnly; Secure; SameSite=Strict`;
+}
+export const clearCookie = () => `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`;
+
+/** Correo de quien tiene la sesión abierta, o null. */
+export async function adminEmail(request: Request, env: AdminEnv, now = Date.now()): Promise<string | null> {
+  if (env.ADMIN_DEV === '1' && isLocal(new URL(request.url))) return 'local@dev';
+  if (!env.GB_DESCUENTOS) return null;
+  const m = new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`).exec(request.headers.get('Cookie') ?? '');
+  if (!m) return null;
+  // correo.vence.firma — el correo lleva puntos, así que se corta desde la derecha
+  const parts = m[1].split('.');
+  if (parts.length < 3) return null;
+  const sig = parts.pop()!;
+  const exp = parts.pop()!;
+  const mail = parts.join('.');
+  if (!/^\d+$/.test(exp) || Number(exp) * 1000 < now) return null;
+  const good = await sign(env.GB_DESCUENTOS, `${mail}.${exp}`);
+  if (good.length !== sig.length) return null;
+  let diff = 0;
+  for (let i = 0; i < good.length; i++) diff |= good.charCodeAt(i) ^ sig.charCodeAt(i);
+  if (diff) return null;
+  const email = decodeURIComponent(mail);
+  // si quitan un correo de ADMIN_EMAILS, su sesión deja de valer
+  return allowedEmails(env).includes(email) ? email : null;
+}
+
+/** Crea un código para ese correo. Regresa el código, o un error si se pidieron demasiados. */
+export async function newCode(env: AdminEnv, email: string): Promise<{ code: string } | { error: string }> {
+  const kv = env.GB_DESCUENTOS!;
+  const rateKey = `admin:rate:${email}`;
+  const sent = Number((await kv.get(rateKey)) ?? 0);
+  if (sent >= MAX_CODES) return { error: 'Ya pediste varios códigos. Espera unos minutos e intenta de nuevo.' };
+  await kv.put(rateKey, String(sent + 1), { expirationTtl: CODE_TTL });
+  const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, '0');
+  await kv.put(`admin:code:${email}`, JSON.stringify({ h: await sha256(`${email}:${code}`), tries: 0 }), { expirationTtl: CODE_TTL });
+  return { code };
+}
+
+/** Revisa el código. Si es correcto lo borra (solo sirve una vez). */
+export async function checkCode(env: AdminEnv, email: string, code: string): Promise<true | string> {
+  const kv = env.GB_DESCUENTOS!;
+  const key = `admin:code:${email}`;
+  const raw = await kv.get(key);
+  if (!raw) return 'El código venció o no existe. Pide uno nuevo.';
+  const rec = JSON.parse(raw) as { h: string; tries: number };
+  if (rec.tries >= MAX_TRIES) {
+    await kv.delete(key);
+    return 'Demasiados intentos. Pide un código nuevo.';
+  }
+  if ((await sha256(`${email}:${code}`)) !== rec.h) {
+    await kv.put(key, JSON.stringify({ ...rec, tries: rec.tries + 1 }), { expirationTtl: CODE_TTL });
+    return 'Ese código no es correcto.';
+  }
+  await kv.delete(key);
+  return true;
 }
