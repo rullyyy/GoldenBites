@@ -214,8 +214,19 @@ export async function initAdmin() {
         close();
       });
       toastsEl.append(el);
+      raiseToasts();
       while (toastsEl.children.length > 3) toastsEl.firstElementChild!.remove();
       setTimeout(close, opts.action ? 6000 : 3200);
+    }
+
+    /** Vuelve a poner los avisos hasta arriba (encima de cualquier ventana abierta). */
+    function raiseToasts() {
+      try {
+        if (toastsEl.matches(':popover-open')) toastsEl.hidePopover();
+        if (toastsEl.childElementCount) toastsEl.showPopover();
+      } catch {
+        /* navegador sin popover: se queda con z-index */
+      }
     }
 
     const askDlg = $<HTMLDialogElement>('[data-ask]');
@@ -228,6 +239,7 @@ export async function initAdmin() {
       askDlg.classList.toggle('is-danger', !!o.danger);
       askDlg.returnValue = '';
       askDlg.showModal();
+      raiseToasts();
       return new Promise((resolve) => askDlg.addEventListener('close', () => resolve(askDlg.returnValue === 'si'), { once: true }));
     }
 
@@ -316,7 +328,7 @@ export async function initAdmin() {
               <span class="kb-col__count">${ps.length}</span>
             </header>
             <div class="kb-col__list adm-scroll">
-              ${ps.length ? ps.map(kbCard).join('') : `<p class="kb-col__empty">${e === 'nuevo' ? 'Sin pedidos nuevos 🎉' : 'Vacío'}</p>`}
+              ${ps.length ? ps.map(kbCard).join('') : `<p class="kb-col__empty">${e === 'nuevo' ? 'Sin pedidos nuevos 🎉' : 'Arrastra un pedido aquí'}</p>`}
             </div>
           </section>`,
         )
@@ -335,7 +347,6 @@ export async function initAdmin() {
 
     function kbCard(p: Pedido) {
       const t = todayHermosillo();
-      const next = ST[p.estado].next;
       const late = p.fecha < t;
       return `
         <article class="kb-card st-${p.estado} ${late ? 'is-late' : ''}" data-open="${esc(p.folio)}" tabindex="0" style="view-transition-name: c-${p.folio.replace(/[^\w-]/g, '')}">
@@ -347,7 +358,6 @@ export async function initAdmin() {
             ${p.pagado ? '<span class="adm-tag adm-tag--ok">✓ Pagado</span>' : ''}
             ${p.notas ? '<span class="adm-tag">💬 Nota</span>' : ''}
           </div>
-          ${next ? `<button type="button" class="kb-next" style="--to: var(--st-${next})" data-set="${next}" data-folio="${esc(p.folio)}">${ST[next].icon} ${ST[p.estado].action}</button>` : ''}
         </article>`;
     }
 
@@ -529,6 +539,7 @@ export async function initAdmin() {
       sheet.className = 'adm-sheet';
       sheet.innerHTML = sheetHtml(p);
       if (!sheet.open) sheet.showModal();
+      raiseToasts();
       sheet.querySelector<HTMLElement>('.sh-body')!.scrollTop = 0;
     }
     function closeSheet() {
@@ -733,6 +744,7 @@ export async function initAdmin() {
 
     /* ---------- clics ---------- */
     root.addEventListener('click', async (e) => {
+      if (justDragged) return; // el clic que sigue a soltar una tarjeta no abre nada
       const t = e.target as HTMLElement;
 
       const set = t.closest<HTMLElement>('[data-set]');
@@ -805,6 +817,124 @@ export async function initAdmin() {
         if (matchMedia('(max-width: 767px)').matches) dayEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     });
+
+    /* ---------- arrastrar y soltar tarjetas ----------
+     * Mouse: se arrastra al moverse unos pixeles. Dedo: se mantiene presionado un momento y luego se arrastra
+     * (así deslizar para ver otras columnas sigue funcionando). Se puede soltar en una columna, en los chips
+     * de arriba (celular) o en la zona "Entregar" que aparece abajo.
+     */
+    let justDragged = false;
+    let pending: { card: HTMLElement; x: number; y: number; id: number; touch: boolean; timer: number } | null = null;
+    let drag: { folio: string; card: HTMLElement; ghost: HTMLElement; dx: number; dy: number; from: Estado; to?: Estado; overEl?: HTMLElement; x: number; y: number; raf: number } | null = null;
+    const dock = $('[data-dock]');
+
+    const cancelPending = () => {
+      if (pending) clearTimeout(pending.timer);
+      pending = null;
+    };
+
+    function beginDrag() {
+      if (!pending) return;
+      const { card, x, y } = pending;
+      const folio = card.dataset.open!;
+      const p = cache.get(folio);
+      cancelPending();
+      if (!p) return;
+      const r = card.getBoundingClientRect();
+      const ghost = card.cloneNode(true) as HTMLElement;
+      ghost.classList.add('kb-ghost');
+      ghost.style.width = `${r.width}px`;
+      ghost.style.viewTransitionName = 'none';
+      root.append(ghost);
+      card.classList.add('is-dragging');
+      root.classList.add('is-dragging-board');
+      dock.setAttribute('aria-hidden', 'false');
+      navigator.vibrate?.(12);
+      drag = { folio, card, ghost, dx: x - r.left, dy: y - r.top, from: p.estado, x, y, raf: 0 };
+      moveDrag(x, y);
+      drag.raf = requestAnimationFrame(autoScroll);
+    }
+
+    function moveDrag(x: number, y: number) {
+      if (!drag) return;
+      drag.x = x;
+      drag.y = y;
+      drag.ghost.style.transform = `translate(${x - drag.dx}px, ${y - drag.dy}px) rotate(2deg)`;
+      const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-col], [data-jump], [data-drop]') ?? undefined;
+      if (el !== drag.overEl) {
+        drag.overEl?.classList.remove('is-over');
+        el?.classList.add('is-over');
+        drag.overEl = el;
+      }
+      drag.to = (el?.dataset.col || el?.dataset.jump || el?.dataset.drop) as Estado | undefined;
+    }
+
+    // si la tarjeta llega a la orilla, se desplaza el tablero (celular) o la columna
+    function autoScroll() {
+      if (!drag) return;
+      const kb = boardEl.querySelector<HTMLElement>('.kb');
+      const edge = 48;
+      if (kb && kb.scrollWidth > kb.clientWidth) {
+        if (drag.x < edge) kb.scrollLeft -= 12;
+        else if (drag.x > innerWidth - edge) kb.scrollLeft += 12;
+      }
+      const list = document.elementFromPoint(drag.x, drag.y)?.closest<HTMLElement>('.kb-col__list');
+      if (list) {
+        const r = list.getBoundingClientRect();
+        if (drag.y < r.top + edge) list.scrollTop -= 10;
+        else if (drag.y > r.bottom - edge) list.scrollTop += 10;
+      }
+      drag.raf = requestAnimationFrame(autoScroll);
+    }
+
+    function endDrag(commit: boolean) {
+      if (!drag) return;
+      const { folio, from, to, card, ghost, overEl, raf } = drag;
+      cancelAnimationFrame(raf);
+      ghost.remove();
+      card.classList.remove('is-dragging');
+      overEl?.classList.remove('is-over');
+      root.classList.remove('is-dragging-board');
+      dock.setAttribute('aria-hidden', 'true');
+      drag = null;
+      justDragged = true;
+      setTimeout(() => (justDragged = false), 60);
+      if (commit && to && to !== from) setEstado(folio, to);
+    }
+
+    boardEl.addEventListener('pointerdown', (e) => {
+      if (vista !== 'activos' || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      const t = e.target as HTMLElement;
+      const card = t.closest<HTMLElement>('.kb-card');
+      if (!card || t.closest('a, button, input, textarea')) return;
+      const touch = e.pointerType !== 'mouse';
+      pending = { card, x: e.clientX, y: e.clientY, id: e.pointerId, touch, timer: 0 };
+      if (touch) pending.timer = window.setTimeout(beginDrag, 260);
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (drag) return moveDrag(e.clientX, e.clientY);
+      if (!pending || e.pointerId !== pending.id) return;
+      const moved = Math.hypot(e.clientX - pending.x, e.clientY - pending.y);
+      if (pending.touch) {
+        if (moved > 10) cancelPending(); // se movió antes de tiempo: está deslizando, no arrastrando
+      } else if (moved > 6) {
+        pending.x = e.clientX;
+        pending.y = e.clientY;
+        beginDrag();
+      }
+    });
+    window.addEventListener('pointerup', () => {
+      if (drag) endDrag(true);
+      cancelPending();
+    });
+    window.addEventListener('pointercancel', () => {
+      if (drag) endDrag(false);
+      cancelPending();
+    });
+    window.addEventListener('keydown', (e) => e.key === 'Escape' && drag && endDrag(false));
+    // mientras se arrastra con el dedo, la pantalla no se desplaza
+    document.addEventListener('touchmove', (e) => drag && e.preventDefault(), { passive: false });
+    boardEl.addEventListener('contextmenu', (e) => (e.target as HTMLElement).closest('.kb-card') && e.preventDefault());
 
     // tarjetas con teclado
     root.addEventListener('keydown', (e) => {
