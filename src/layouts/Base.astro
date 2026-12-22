@@ -8,10 +8,13 @@ interface Props {
   description?: string;
   /** páginas privadas: que no salgan en Google */
   noindex?: boolean;
+  /** nombre bajo el ícono al agregar la página a la pantalla de inicio */
+  appName?: string;
 }
 const {
   title = 'Golden Bites · Galletas gourmet en Hermosillo',
   noindex = false,
+  appName = 'Golden Bites',
   description = 'Galletas gourmet hechas a mano en Hermosillo. Arma tu caja con tus sabores favoritos y haz tu pedido en línea: pick-up o entrega a domicilio.',
 } = Astro.props;
 ---
@@ -28,6 +31,9 @@ const {
     <meta name="author" content={credits.name} />
     <link rel="author" href="/humans.txt" />
     <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content={appName} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:image" content={new URL('/og.jpg', Astro.site).href} />
