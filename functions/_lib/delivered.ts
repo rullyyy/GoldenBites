@@ -84,6 +84,15 @@ export async function sendDelivered(env: DeliveredEnv, db: D1Like, folio: string
   return { to: order.email, ...mail };
 }
 
+/** Lo manda otra vez aunque ya hubiera salido (se corrigió el correo del cliente y lo pidieron en el panel). */
+export async function resendDelivered(env: DeliveredEnv, db: D1Like, folio: string, origin: string) {
+  const o = await getOrder(db, folio);
+  if (o?.estado !== 'entregado') return null;
+  const kind: DeliveredKind = o.pagado ? 'gracias' : 'recordatorio';
+  await db.prepare('DELETE FROM tarjeta_movs WHERE tel10 = ? AND folio = ? AND tipo = ?').bind(tel10Of(o.telefono), folio, TIPO[kind]).run();
+  return sendDelivered(env, db, folio, kind, origin, 0);
+}
+
 async function thanks(env: DeliveredEnv, db: D1Like, order: Pedido, tel10: string, origin: string) {
   const card = await getCard(db, tel10);
   const view = card ? await cardView(db, card) : null;

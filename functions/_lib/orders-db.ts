@@ -88,6 +88,8 @@ export type PedidoRow = {
   items: string;
   nota_admin: string;
   premio?: string;
+  /** 1 = ya sumó su sello */
+  sellado?: number;
   /** Golden Club del cliente (de la tabla tarjetas) */
   club_nivel?: number | null;
   club_sellos?: number | null;

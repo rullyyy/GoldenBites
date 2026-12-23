@@ -85,6 +85,10 @@ calendario con la **lista de horneado** de cada día. Cada pedido que entra se g
 Estados: Nuevo → Confirmado → Horneando → Listo → Entregado (o Cancelado). Los cancelados no cuentan
 en la lista de horneado. Los pedidos del 16 y 17 de dic 2026 se importaron de Gmail (nota "Importado del correo").
 
+**Corregir datos:** en el detalle de un pedido, *Editar datos* cambia nombre, teléfono, correo y dirección (no el
+envío). Al cambiar el teléfono, el sello del pedido pasa a la tarjeta de ese celular. Si el pedido ya estaba entregado
+y cambió el correo, el panel pregunta si se manda ahí el correo que le tocaba.
+
 **Base de datos:** D1 `goldenbites` (su ID va en `wrangler.toml`). Las tablas están en
 `migrations/0001_pedidos.sql`; para una base nueva se pegan en su *Console*.
 

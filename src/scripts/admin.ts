@@ -532,7 +532,8 @@ export async function initAdmin() {
             <div><small>Pago</small><b>${esc(p.pago)}</b></div>
             ${p.entrega === 'A domicilio' && p.direccion ? `<div class="wide"><small>Dirección</small><b>📍 ${esc(p.direccion)}</b></div>` : ''}
             <div><small>Teléfono</small><b>${esc(p.telefono)}</b></div>
-            <div><small>Correo</small><b>${esc(p.email)}</b></div>
+            <div><small>Correo</small><b>${esc(p.email || '—')}</b></div>
+            <button type="button" class="sh-edit wide" data-edit-open>✏️ Editar datos</button>
           </div>
           ${p.notas ? `<p class="sh-note">💬 ${esc(p.notas)}</p>` : ''}
           ${p.premio ? `<p class="sh-gift">🎁 <b>Premio Golden Club:</b> ${esc(p.premio.split(' · ')[0])} de regalo (no está en el total ni en la lista de horneado). Pregúntale los sabores.<small>${esc(p.premio.split(' · ')[1] ?? '')}</small></p>` : ''}
@@ -551,7 +552,7 @@ export async function initAdmin() {
             <a href="${wa}" target="_blank" rel="noopener"><span>💬</span>WhatsApp</a>
             <a href="tel:${esc(phone)}"><span>📞</span>Llamar</a>
             ${maps ? `<a href="${maps}" target="_blank" rel="noopener"><span>🗺️</span>Mapa</a>` : ''}
-            <a href="mailto:${esc(p.email)}"><span>✉️</span>Correo</a>
+            ${p.email ? `<a href="mailto:${esc(p.email)}"><span>✉️</span>Correo</a>` : ''}
           </div>
           <div>
             <span class="sh-label">Nota interna (solo la ven ustedes)</span>
@@ -651,6 +652,60 @@ export async function initAdmin() {
         toast('No se guardó el cambio', (e as Error).message, { icon: '!', error: true });
       }
     }
+
+    /* ---------- corregir datos del cliente ---------- */
+    const editDlg = $<HTMLDialogElement>('[data-edit]');
+    const editForm = $<HTMLFormElement>('[data-edit-form]');
+    const editMsg = $('[data-edit-msg]');
+    const editIn = (k: string) => editForm.elements.namedItem(k) as HTMLInputElement;
+    const EDITABLE = ['nombre', 'telefono', 'email', 'direccion'] as const;
+    let editFolio = '';
+
+    function openEdit(p: Pedido) {
+      editFolio = p.folio;
+      editMsg.textContent = '';
+      for (const k of EDITABLE) editIn(k).value = p[k];
+      $('[data-edit-dir]').hidden = p.entrega !== 'A domicilio';
+      editDlg.showModal();
+      raiseToasts();
+    }
+    $('[data-edit-close]').addEventListener('click', () => editDlg.close());
+    editForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const before = cache.get(editFolio);
+      if (!before) return;
+      const body: Record<string, string> = {};
+      for (const k of EDITABLE) if (editIn(k).value.trim() !== before[k]) body[k] = editIn(k).value.trim();
+      if (!Object.keys(body).length) return editDlg.close();
+      const url = `/api/admin/orders?folio=${encodeURIComponent(before.folio)}`;
+      const btns = editForm.querySelectorAll('button');
+      editMsg.textContent = '';
+      btns.forEach((b) => (b.disabled = true));
+      let pedido: Pedido;
+      try {
+        pedido = (await api<{ pedido: Pedido }>(url, { method: 'PATCH', body: JSON.stringify(body) })).pedido;
+      } catch (err) {
+        editMsg.textContent = (err as Error).message;
+        return;
+      } finally {
+        btns.forEach((b) => (b.disabled = false));
+      }
+      editDlg.close();
+      applyLocal(pedido);
+      const name = pedido.nombre.split(' ')[0];
+      toast('Datos guardados', name, { icon: '✏️' });
+      // ya entregado y con otro correo: el que le tocaba no le llegó, se ofrece mandarlo
+      if (pedido.estado !== 'entregado' || pedido.email === before.email) return;
+      const cual = pedido.pagado ? 'el correo de gracias con su tarjeta' : 'el recordatorio de pago';
+      const ok = await ask({ title: '¿Mandarle su correo?', text: `Este pedido ya está entregado. ¿Le mandamos ${cual} a ${pedido.email}?`, yes: 'Sí, mandar', icon: '✉️' });
+      if (!ok) return;
+      try {
+        applyLocal((await api<{ pedido: Pedido }>(url, { method: 'PATCH', body: JSON.stringify({ reenviar: true }) })).pedido);
+        toast('Correo enviado', pedido.email, { icon: '✉️' });
+      } catch (err) {
+        toast('No se mandó el correo', (err as Error).message, { icon: '!', error: true });
+      }
+    });
 
     async function setEstado(folio: string, to: Estado) {
       const p = cache.get(folio);
@@ -850,6 +905,11 @@ export async function initAdmin() {
         } catch (err) {
           toast('No se pudo activar', (err as Error).message, { icon: '!', error: true });
         }
+        return;
+      }
+      if (t.closest('[data-edit-open]')) {
+        const p = cache.get(openFolio);
+        if (p) openEdit(p);
         return;
       }
       if (t.closest('[data-cancel]')) {

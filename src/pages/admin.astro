@@ -139,6 +139,22 @@ import GB from '../components/GB.astro';
       </form>
     </dialog>
 
+    <!-- Corregir datos del cliente -->
+    <dialog class="adm-ask adm-edit" data-edit aria-label="Editar datos del cliente">
+      <form data-edit-form novalidate autocomplete="off">
+        <h3>Editar datos</h3>
+        <label><span>Nombre</span><input name="nombre" maxlength="80" autocapitalize="words" /></label>
+        <label><span>Teléfono</span><input name="telefono" type="tel" maxlength="25" /></label>
+        <label><span>Correo</span><input name="email" type="email" maxlength="120" autocapitalize="off" spellcheck="false" /></label>
+        <label data-edit-dir><span>Dirección</span><input name="direccion" maxlength="200" /><small>El costo de envío no cambia.</small></label>
+        <p class="adm-edit__msg" data-edit-msg role="alert"></p>
+        <div class="adm-ask__btns">
+          <button type="button" class="adm-ask__no" data-edit-close>Cerrar</button>
+          <button type="submit" class="adm-ask__yes">Guardar</button>
+        </div>
+      </form>
+    </dialog>
+
     <!-- Al arrastrar: zona para soltar y entregar -->
     <div class="kb-dock" data-dock aria-hidden="true">
       <div class="kb-dock__zone st-entregado" data-drop="entregado">🎁 Suelta aquí para <b>entregar</b></div>
@@ -1257,6 +1273,18 @@ import GB from '../components/GB.astro';
   .adm-ask__yes { background: var(--cocoa); color: var(--cream); }
   .adm-ask.is-danger .adm-ask__yes { background: #b8432a; }
   .adm-ask.is-danger .adm-ask__icon { background: #fde3dc; }
+
+  .adm-edit form { justify-items: stretch; gap: 12px; text-align: left; }
+  .adm-edit label { display: grid; gap: 5px; }
+  .adm-edit label[hidden] { display: none; }
+  .adm-edit label span { font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--cocoa-soft); }
+  .adm-edit label small { font-size: 0.78rem; font-weight: 600; color: var(--cocoa-soft); }
+  .adm-edit input { width: 100%; padding: 12px 14px; border: 2px solid rgba(59, 36, 24, 0.12); border-radius: 14px; background: var(--cream); font: inherit; font-size: 1rem; font-weight: 600; }
+  .adm-edit input:focus { outline: none; border-color: var(--pink); }
+  .adm-edit .adm-edit__msg { margin: 0; color: #a3361b; font-size: 0.9rem; }
+  .adm-edit__msg:empty { display: none; }
+  .adm-edit button:disabled { opacity: 0.5; }
+  .sh-edit { justify-self: start; padding: 9px 14px; border: 0; border-radius: 999px; background: rgba(59, 36, 24, 0.07); color: var(--cocoa); font-weight: 800; font-size: 0.85rem; }
 
   /* ======================= avisos ======================= */
   .adm-toasts {

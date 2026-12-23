@@ -147,4 +147,25 @@ check(!(await vista('activos')).includes('GB-TEST-0002'), 'por hacer: sigue igua
 r = await (await admin.onRequestGet({ env })).json();
 check(r.ok && r.tarjetas.length === 1 && r.tarjetas[0].premios === 1 && r.tarjetas[0].pedidos === 5, 'panel: lista de tarjetas con premios y pedidos');
 
+// --- corregir datos del cliente ---
+const one = (q, ...v) => sql.prepare(q).get(...v);
+order('GB-EDIT-0001', '6624737694', 'entregado', 1);
+sql.exec("UPDATE pedidos SET email = '' WHERE folio = 'GB-EDIT-0001'");
+r = await patch('GB-EDIT-0001', { telefono: '662 500 0001', email: ' Nuevo@Example.com ' });
+check(r.ok && r.pedido.email === 'nuevo@example.com' && r.pedido.club_sellos === 1 && !r.correo, 'editar: número nuevo en un entregado → tarjeta con su sello, sin mandar correo solo');
+r = await patch('GB-EDIT-0001', { reenviar: true });
+check(r.correo?.to === 'nuevo@example.com' && r.pedido.correo_entrega === 1, 'editar: el correo se manda al nuevo cuando lo piden');
+const tok = one("SELECT token FROM tarjetas WHERE tel10 = '6625000001'").token;
+r = await patch('GB-EDIT-0001', { telefono: '6625000002', email: 'otro@example.com', nombre: 'Nora' });
+const moved = one("SELECT * FROM tarjetas WHERE tel10 = '6625000002'");
+check(moved.token === tok && moved.sellos === 1 && moved.email === 'otro@example.com' && moved.nombre === 'Nora' && !one("SELECT 1 x FROM tarjetas WHERE tel10 = '6625000001'") && r.pedido.correo_entrega === 1, 'editar: número mal escrito → misma tarjeta y enlace, con los datos corregidos');
+const antes = one("SELECT total FROM tarjetas WHERE tel10 = '6621112233'").total;
+r = await patch('GB-EDIT-0001', { telefono: '6621112233' });
+check(one("SELECT total FROM tarjetas WHERE tel10 = '6621112233'").total === antes + 1 && one("SELECT sellos FROM tarjetas WHERE tel10 = '6625000002'").sellos === 0, 'editar: si el otro celular ya tiene tarjeta, solo se mueve el sello');
+check(one("SELECT email FROM tarjetas WHERE tel10 = '6621112233'").email === 'ana.lopez@example.com' && r.pedido.correo_entrega === 1, 'editar: no pisa los datos de la otra tarjeta');
+check(!(await patch('GB-EDIT-0001', { email: 'malo' })).ok && !(await patch('GB-EDIT-0001', { telefono: '123' })).ok && !(await patch('GB-EDIT-0001', { nombre: '' })).ok && !(await patch('GB-EDIT-0001', { direccion: 'Calle 1 #2' })).ok, 'editar: rechaza datos inválidos');
+order('GB-EDIT-0002', '6625000003', 'nuevo');
+r = await patch('GB-EDIT-0002', { telefono: '6625000004' });
+check(r.pedido.club_sellos === 0 && !(await patch('GB-EDIT-0002', { reenviar: true })).ok, 'editar: sin entregar no da sello ni manda correo');
+
 if (failures) process.exit(1);

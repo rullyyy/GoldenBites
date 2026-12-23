@@ -2,13 +2,16 @@
  * GET   /api/admin/orders?vista=activos|sinpagar|todos|entregado|cancelado
  * GET   /api/admin/orders?from=AAAA-MM-DD&to=AAAA-MM-DD   (calendario)
  * PATCH /api/admin/orders?folio=GB-…   body: { estado?, pagado?, nota_admin? }
+ *                                      { nombre?, telefono?, email?, direccion? }  corregir datos del cliente
+ *                                      { reenviar: true }  manda otra vez el correo de un pedido entregado
  *
  * Golden Club: el sello se da al pasar el pedido a Entregado y se quita si sale de Entregado.
  * Correos (ver _lib/delivered.ts): entregado y pagado → gracias con su tarjeta; entregado sin pagar → recordatorio de pago.
  */
 import { getOrder, listOrders, updateOrder, type OrdersEnv } from '../../_lib/orders-db';
 import { cardView, getCard, stampOrder, unstampOrder } from '../../_lib/club';
-import { mailFor, sendDelivered, type DeliveredEnv } from '../../_lib/delivered';
+import { contactChanges, editContact } from '../../_lib/edit-order';
+import { mailFor, resendDelivered, sendDelivered, type DeliveredEnv } from '../../_lib/delivered';
 import { pushUpdate } from '../../_lib/gwallet';
 import { tel10Of } from '../../../src/data/loyalty';
 import { json } from '../../_lib/http';
@@ -37,21 +40,42 @@ export const onRequestPatch = async ({ request, env, waitUntil }: Ctx) => {
     return json({ ok: false, error: 'Datos inválidos.' }, 400);
   }
   const before = await getOrder(db, folio);
+  if (!before) return json({ ok: false, error: 'Ese pedido no existe.' }, 404);
+  const origin = new URL(request.url).origin;
+  const pushCard = async (tel10: string) => {
+    const card = await getCard(db, tel10);
+    if (!card) return;
+    const push = pushUpdate(env, await cardView(db, card), origin).catch((e) => console.error('wallet push failed', e));
+    if (waitUntil) waitUntil(push);
+  };
+
+  if (body?.reenviar === true) {
+    const sent = await resendDelivered(env, db, folio, origin).catch((e) => (console.error('resend failed', folio, e), null));
+    if (!sent) return json({ ok: false, error: 'No se pudo mandar el correo. Intenta de nuevo.' }, 502);
+    return json({ ok: true, pedido: await getOrder(db, folio), ...(env.DRY_RUN === '1' ? { correo: sent } : {}) });
+  }
+
+  // datos del cliente: van solos, sin mezclarse con cambios de estado o pago
+  if (['nombre', 'telefono', 'email', 'direccion'].some((k) => body?.[k] !== undefined)) {
+    const ch = contactChanges(before, body);
+    if (typeof ch === 'string') return json({ ok: false, error: ch }, 422);
+    if (Object.keys(ch).length) {
+      const tels = await editContact(db, before, ch);
+      for (const t of tels) await pushCard(t).catch((e) => console.error('wallet push failed', e));
+    }
+    return json({ ok: true, pedido: await getOrder(db, folio) });
+  }
+
   const r = await updateOrder(db, folio, body ?? {});
   if (typeof r === 'string') return json({ ok: false, error: r }, 422);
-  if (!r || !before) return json({ ok: false, error: 'Ese pedido no existe.' }, 404);
+  if (!r) return json({ ok: false, error: 'Ese pedido no existe.' }, 404);
 
-  const origin = new URL(request.url).origin;
   // sello del Golden Club según el cambio de estado
   if (body?.estado && before.estado !== r.estado) {
     try {
       if (r.estado === 'entregado') await stampOrder(db, r);
       else if (before.estado === 'entregado') await unstampOrder(db, folio);
-      const card = await getCard(db, tel10Of(r.telefono));
-      if (card) {
-        const push = pushUpdate(env, await cardView(db, card), origin).catch((e) => console.error('wallet push failed', e));
-        if (waitUntil) waitUntil(push);
-      }
+      await pushCard(tel10Of(r.telefono));
     } catch (e) {
       console.error('club update failed', folio, e);
     }
