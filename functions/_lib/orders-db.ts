@@ -92,7 +92,14 @@ export type PedidoRow = {
   club_nivel?: number | null;
   club_sellos?: number | null;
   club_token?: string | null;
+  /** 1 = ya se le mandó el correo de "pedido entregado" */
+  correo_entrega?: number;
 };
+
+/** Un pedido con su tarjeta del Golden Club y si ya salió su correo de entrega. */
+const SELECT = `SELECT p.*, t.nivel AS club_nivel, t.sellos AS club_sellos, t.token AS club_token,
+    EXISTS (SELECT 1 FROM tarjeta_movs m WHERE m.tel10 = p.tel10 AND m.folio = p.folio AND m.tipo = 'correo') AS correo_entrega
+  FROM pedidos p LEFT JOIN tarjetas t ON t.tel10 = p.tel10`;
 
 const parse = (r: PedidoRow) => ({ ...r, pagado: !!r.pagado, items: JSON.parse(r.items) as Order['items'] });
 export type Pedido = ReturnType<typeof parse>;
@@ -103,10 +110,11 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
  * Lista de pedidos.
  *   vista=activos     los que faltan por entregar (cualquier fecha)
  *   from/to           los de esos días de entrega (para el calendario), menos los cancelados
+ *   vista=sinpagar    los que faltan por cobrar (entregados o no), menos los cancelados
  *   vista=todos|entregado|cancelado   los últimos 300
  */
 export async function listOrders(db: D1Like, q: { vista?: string; from?: string; to?: string }) {
-  let sql = 'SELECT p.*, t.nivel AS club_nivel, t.sellos AS club_sellos, t.token AS club_token FROM pedidos p LEFT JOIN tarjetas t ON t.tel10 = p.tel10';
+  let sql = SELECT;
   const args: unknown[] = [];
   if (q.from && q.to && DAY.test(q.from) && DAY.test(q.to)) {
     sql += ` WHERE p.fecha BETWEEN ? AND ? AND p.estado != 'cancelado' ORDER BY p.fecha, p.hora = '', p.hora`;
@@ -114,6 +122,8 @@ export async function listOrders(db: D1Like, q: { vista?: string; from?: string;
   } else if (q.vista === 'entregado' || q.vista === 'cancelado') {
     sql += ' WHERE p.estado = ? ORDER BY p.fecha DESC, p.hora DESC LIMIT 300';
     args.push(q.vista);
+  } else if (q.vista === 'sinpagar') {
+    sql += ` WHERE p.pagado = 0 AND p.estado != 'cancelado' ORDER BY p.fecha, p.hora = '', p.hora LIMIT 300`;
   } else if (q.vista === 'todos') {
     sql += ' ORDER BY p.creado DESC LIMIT 300';
   } else {
@@ -151,7 +161,7 @@ export async function updateOrder(db: D1Like, folio: string, patch: { estado?: u
 /** Un pedido con los datos de su tarjeta del Golden Club. */
 export async function getOrder(db: D1Like, folio: string) {
   const row = await db
-    .prepare('SELECT p.*, t.nivel AS club_nivel, t.sellos AS club_sellos, t.token AS club_token FROM pedidos p LEFT JOIN tarjetas t ON t.tel10 = p.tel10 WHERE p.folio = ?')
+    .prepare(`${SELECT} WHERE p.folio = ?`)
     .bind(folio)
     .first<PedidoRow>();
   return row ? parse(row) : null;

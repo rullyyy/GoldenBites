@@ -3,6 +3,7 @@
  */
 import { gsap } from 'gsap';
 import { cookieById, itemTitle, money, priceOf, type CartItem } from './store';
+import { barcodeBars, createdText, savePhoto, ticketPhoto, whenText } from './ticket-image';
 import { clubIcons } from '../data/clubIcons';
 
 export type TicketData = {
@@ -30,37 +31,10 @@ export type TicketData = {
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const $ = <T extends HTMLElement = HTMLElement>(root: ParentNode, sel: string) => root.querySelector<T>(sel)!;
 
-function whenText(fecha: string, hora: string) {
-  const [y, m, d] = fecha.split('-').map(Number);
-  const day = new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('es-MX', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    timeZone: 'UTC',
-  });
-  if (!hora) return day;
-  const [h, mi] = hora.split(':').map(Number);
-  return `${day} · ${((h + 11) % 12) + 1}:${String(mi).padStart(2, '0')} ${h >= 12 ? 'p.m.' : 'a.m.'}`;
-}
-
 /** Código de barras decorativo, siempre el mismo para el mismo folio. */
 function barcode(code: string) {
-  let x = 0;
-  const bars: string[] = [];
-  const put = (w: number, on: boolean) => {
-    if (on) bars.push(`<rect x="${x}" y="0" width="${w}" height="40"/>`);
-    x += w;
-  };
-  put(2, true); put(1, false); put(1, true); put(2, false); // inicio
-  for (const ch of code) {
-    const c = ch.charCodeAt(0);
-    put(1 + (c % 3), true);
-    put(1 + ((c >> 2) % 2), false);
-    put(1 + ((c >> 3) % 2), true);
-    put(1 + ((c >> 1) % 3), false);
-  }
-  put(1, true); put(1, false); put(2, true); // fin
-  return `<svg viewBox="0 0 ${x} 40" preserveAspectRatio="none" fill="currentColor">${bars.join('')}</svg>`;
+  const { bars, width } = barcodeBars(code);
+  return `<svg viewBox="0 0 ${width} 40" preserveAspectRatio="none" fill="currentColor">${bars.map(([x, w]) => `<rect x="${x}" y="0" width="${w}" height="40"/>`).join('')}</svg>`;
 }
 
 function itemsHtml(items: CartItem[]) {
@@ -127,18 +101,58 @@ function toggleItem(root: HTMLElement, btn: HTMLButtonElement) {
   }
 }
 
+/**
+ * Botón "Guardar foto del ticket". La foto se prepara desde que sale el ticket: iPhone solo deja
+ * abrir la hoja de compartir justo al tocar el botón, sin esperas de por medio.
+ */
+function bindPhoto(root: HTMLElement, t: TicketData, created: string) {
+  const btn = $<HTMLButtonElement>(root, '[data-t-photo-btn]');
+  const view = $(root, '[data-t-photo]');
+  const label = 'Guardar foto del ticket';
+  const say = (s: string) => {
+    btn.textContent = s;
+    setTimeout(() => (btn.textContent = label), 3500);
+  };
+  btn.textContent = label;
+  view.hidden = true;
+  const make = () => ticketPhoto(t, created).catch((e) => (console.error('ticket photo failed', e), null));
+  let photo = make();
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try {
+      const blob = await photo;
+      if (!blob) {
+        photo = make(); // para el siguiente intento
+        return say('No se pudo, toca otra vez');
+      }
+      const r = await savePhoto(blob, t.folio);
+      if (r === 'guardada') say('¡Listo! Búscala en tu galería o descargas');
+      if (r === 'mostrar') {
+        const img = $<HTMLImageElement>(root, '[data-t-photo-img]');
+        img.src = await new Promise<string>((res) => {
+          const f = new FileReader();
+          f.onload = () => res(String(f.result));
+          f.readAsDataURL(blob);
+        });
+        view.hidden = false;
+        $(root, '[data-t-photo-close]').focus();
+      }
+    } finally {
+      btn.disabled = false;
+    }
+  };
+  view.onclick = (e) => {
+    e.stopPropagation(); // que no cierre el ticket
+    if (!(e.target as Element).closest('img')) view.hidden = true;
+  };
+}
+
 let lastFocus: HTMLElement | null = null;
 
 export function showTicket(root: HTMLElement, t: TicketData) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const first = t.nombre.trim().split(/\s+/)[0] || '¡';
-  const created = new Date().toLocaleString('es-MX', {
-    timeZone: 'America/Hermosillo',
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  const created = createdText();
   const home = t.entrega === 'A domicilio';
 
   $(root, '[data-t-name]').textContent = first;
@@ -179,6 +193,7 @@ export function showTicket(root: HTMLElement, t: TicketData) {
   const giftEl = $(root, '[data-t-gift]');
   giftEl.hidden = !t.gift;
   if (t.gift) giftEl.textContent = `Premio Golden Club: ${t.gift} de regalo`;
+  bindPhoto(root, t, created);
 
   // abrir
   lastFocus = document.activeElement as HTMLElement | null;

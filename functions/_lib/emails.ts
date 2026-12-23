@@ -290,12 +290,15 @@ export function ownerEmail(o: Order, origin: string) {
   };
 }
 
-function clubRow(club: ClubInfo) {
-  const dots = Array.from({ length: club.meta }, (_, i) =>
-    i < club.sellos
-      ? `<img src="${club.url.split('/tarjeta')[0]}/email/club-sello.png?v=2" width="26" height="26" alt="●" style="display:inline-block;width:26px;height:26px;margin:0 3px 6px 0;border:0;vertical-align:middle;">`
+const stampDots = (origin: string, sellos: number, meta: number) =>
+  Array.from({ length: meta }, (_, i) =>
+    i < sellos
+      ? `<img src="${origin}/email/club-sello.png?v=2" width="26" height="26" alt="●" style="display:inline-block;width:26px;height:26px;margin:0 3px 6px 0;border:0;vertical-align:middle;">`
       : `<span style="display:inline-block;width:22px;height:22px;margin:0 3px 6px 0;border-radius:999px;border:2px dashed rgba(255,253,247,.3);vertical-align:middle;">&nbsp;</span>`,
   ).join('');
+
+function clubRow(club: ClubInfo) {
+  const dots = stampDots(club.url.split('/tarjeta')[0], club.sellos, club.meta);
   return `
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
       <tr><td style="padding:0 24px 18px;">
@@ -361,6 +364,113 @@ export function customerEmail(o: Order, origin: string, club?: ClubInfo) {
     subject: `Recibimos tu pedido ${o.folio} 🍪 Golden Bites`,
     html: shell(origin, `Tu pedido ${o.folio} está en camino al horno`, body),
     text,
+  };
+}
+
+/** La tarjeta tal como está hoy (para el correo de "pedido entregado"). */
+export type DeliveredClub = {
+  url: string;
+  /** vacío = Google Wallet sin configurar */
+  walletUrl: string;
+  nivelNombre: string;
+  sellos: number;
+  meta: number;
+  faltan: number;
+  siguientePremio: string;
+  /** cajas que ganó justo con este pedido */
+  gano: string[];
+  /** premios sin usar, con su código */
+  premios: { codigo: string; caja: string }[];
+};
+
+/** Pedido entregado: gracias + cómo va su tarjeta del Golden Club. */
+export function deliveredEmail(o: { folio: string; nombre: string }, origin: string, club: DeliveredClub | null) {
+  const first = o.nombre.trim().split(/\s+/)[0];
+  const faltan = club ? (club.faltan === 1 ? 'Te falta 1 sello' : `Te faltan ${club.faltan} sellos`) : '';
+  const status = club ? `Llevas ${club.sellos} de ${club.meta} sellos` : '';
+  const headline = club?.gano.length ? `¡Ganaste tu ${club.gano.join(' y tu ')} de regalo!` : status;
+  const prizes = (club?.premios ?? [])
+    .map(
+      (p) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.paper};border-radius:14px;margin:0 0 10px;"><tr><td style="padding:12px 16px;">
+        <div style="font:700 15px ${SANS};color:${C.cocoa};">🎁 ${esc(p.caja)} de regalo</div>
+        <div style="font:800 20px ${SANS};letter-spacing:.08em;color:${C.pinkDeep};padding:4px 0;">${esc(p.codigo)}</div>
+        <div style="font:13px/1.4 ${SANS};color:${C.cocoaSoft};">Escribe este código en el paso 3 de tu próximo pedido.</div>
+      </td></tr></table>`,
+    )
+    .join('');
+  const card = club
+    ? `<tr><td style="padding:22px 24px 6px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.cocoa};border-radius:20px;">
+          <tr><td style="padding:22px 20px 18px;">
+            <div style="font:700 12px ${SANS};letter-spacing:.16em;text-transform:uppercase;color:${C.goldSoft};">Golden Club · ${esc(club.nivelNombre)}</div>
+            <div style="font:800 24px/1.2 ${SERIF};color:${C.paper};padding:6px 0 12px;">${esc(headline)}</div>
+            <div>${stampDots(origin, club.sellos, club.meta)}</div>
+            <div style="font:14px/1.5 ${SANS};color:${C.goldSoft};padding:4px 0 12px;">${club.gano.length ? `${status} en tu nuevo reto. ` : ''}${faltan} para tu <b style="color:#fff;">${esc(club.siguientePremio)}</b> de regalo.</div>
+            ${prizes}
+            ${button(club.url, 'Ver mi tarjeta', C.gold)}${club.walletUrl ? button(club.walletUrl, 'Guardar en Google Wallet', '#ffffff', C.cocoa) : ''}
+          </td></tr>
+        </table>
+      </td></tr>
+      <tr><td style="padding:6px 28px 4px;font:13px/1.55 ${SANS};color:${C.cocoaSoft};">
+        <b>¿Tienes iPhone?</b> Abre tu tarjeta en Safari, toca Compartir y luego "Agregar a inicio": te queda como una app.
+      </td></tr>`
+    : '';
+  const body = `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr><td style="padding:30px 24px 24px;background:${C.blush};">
+        <div style="font:700 12px ${SANS};letter-spacing:.16em;text-transform:uppercase;color:${C.pinkDeep};">✦ Pedido entregado</div>
+        <div style="font:800 34px/1.1 ${SERIF};color:${C.cocoa};padding:8px 0 10px;">¡Gracias por tu compra, ${esc(first)}!</div>
+        <div style="font:16px/1.55 ${SANS};color:${C.cocoaSoft};">
+          Tu pedido <b style="color:${C.cocoa};">${esc(o.folio)}</b> ya está contigo. Esperamos que disfrutes cada mordida.
+        </div>
+      </td></tr>
+      ${card}
+      <tr><td align="center" style="padding:22px 24px 28px;font:15px/1.55 ${SANS};color:${C.cocoaSoft};text-align:center;">
+        ¿Te gustaron? Compártenos una foto en Instagram: <a href="https://instagram.com/${business.instagram}" style="color:${C.pinkDeep};font-weight:700;text-decoration:none;">@${business.instagram}</a><br><br>
+        ${button(`${origin}/pedido`, 'Pedir otra vez', C.pink)}${button(`https://wa.me/${business.whatsapp}?text=${encodeURIComponent(`Hola, les escribo por mi pedido ${o.folio}`)}`, 'Escríbenos por WhatsApp', C.blush, C.cocoa)}
+      </td></tr>
+    </table>`;
+  const text = [
+    `¡Gracias por tu compra, ${first}! Tu pedido ${o.folio} ya está contigo.`,
+    ...(club
+      ? [
+          '',
+          `Golden Club · ${club.nivelNombre}`,
+          ...(club.gano.length ? [headline] : []),
+          `${status}. ${faltan} para tu ${club.siguientePremio} de regalo.`,
+          ...club.premios.map((p) => `Premio por usar: ${p.caja} · código ${p.codigo} (escríbelo en el paso 3 de tu próximo pedido)`),
+          `Ver y guardar mi tarjeta: ${club.url}`,
+          ...(club.walletUrl ? [`Guardar en Google Wallet: ${club.walletUrl}`] : []),
+        ]
+      : []),
+    '',
+    `Pedir otra vez: ${origin}/pedido`,
+    '— Golden Bites',
+  ].join('\n');
+  return {
+    subject: club?.gano.length ? `🎁 ¡Ganaste tu ${club.gano[0]} de regalo! Gracias por tu compra` : `¡Gracias por tu compra, ${first}! 🍪 Golden Bites`,
+    html: shell(origin, club ? `${headline} · Golden Club` : 'Tu pedido ya está contigo', body),
+    text,
+  };
+}
+
+/** El enlace personal de la tarjeta, cuando lo piden desde /tarjeta con su celular. */
+export function cardLinkEmail(nombre: string, url: string, origin: string) {
+  const first = nombre.trim().split(/\s+/)[0];
+  const body = `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr><td align="center" style="padding:32px 24px;background:${C.cocoa};">
+        <div style="font:700 12px ${SANS};letter-spacing:.16em;text-transform:uppercase;color:${C.goldSoft};">Golden Club</div>
+        <div style="font:800 28px/1.2 ${SERIF};color:${C.paper};padding:8px 0 10px;">Aquí está tu tarjeta, ${esc(first)}</div>
+        <div style="font:15px/1.5 ${SANS};color:${C.goldSoft};padding-bottom:18px;">Ábrela para ver tus premios y guardarla en tu celular. Este enlace es personal.</div>
+        ${button(url, 'Abrir mi tarjeta', C.gold).replace('margin:0 8px 8px 0', 'margin:0')}
+        <div style="font:13px ${SANS};color:${C.goldSoft};padding-top:18px;">Si no la pediste, ignora este correo.</div>
+      </td></tr>
+    </table>`;
+  return {
+    subject: 'Tu tarjeta del Golden Club 🍪',
+    html: shell(origin, 'Ábrela para ver tus premios y guardarla', body),
+    text: `${first}, aquí está tu tarjeta del Golden Club: ${url}\nEste enlace es personal. Si no la pediste, ignora este correo.`,
   };
 }
 

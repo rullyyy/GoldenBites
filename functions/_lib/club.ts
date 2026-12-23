@@ -154,6 +154,21 @@ export async function cardView(db: D1Like, card: Tarjeta) {
 }
 export type CardView = Awaited<ReturnType<typeof cardView>>;
 
+/** Todas las tarjetas, para el panel: primero las más avanzadas. */
+export async function listCards(db: D1Like) {
+  const { results } = await db
+    .prepare(
+      `SELECT t.tel10, t.token, t.nombre, t.nivel, t.sellos, t.total,
+              (SELECT COUNT(*) FROM pedidos p WHERE p.tel10 = t.tel10 AND p.estado != 'cancelado') AS pedidos,
+              (SELECT MAX(p.fecha) FROM pedidos p WHERE p.tel10 = t.tel10 AND p.estado != 'cancelado') AS ultimo,
+              (SELECT COUNT(*) FROM premios r WHERE r.tel10 = t.tel10 AND r.usado_en IS NULL) AS premios
+       FROM tarjetas t ORDER BY t.nivel DESC, t.sellos DESC, t.nombre LIMIT 1000`,
+    )
+    .bind()
+    .all<{ tel10: string; token: string; nombre: string; nivel: number; sellos: number; total: number; pedidos: number; ultimo: string | null; premios: number }>();
+  return results;
+}
+
 /* -------------------------------------------------------------- clientes de antes */
 
 /**

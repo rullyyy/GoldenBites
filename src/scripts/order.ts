@@ -417,6 +417,9 @@ export function initOrder() {
         }
         id = out.folio;
         club = out.club;
+        // así "Mi tarjeta" se abre directo en este aparato
+        const card = club && new URL(club.url).searchParams.get('t');
+        if (card) localStorage.setItem('gb-card', card);
       }
       // copia del pedido para el ticket, antes de vaciar el carrito
       const sub = cartTotal(cart);

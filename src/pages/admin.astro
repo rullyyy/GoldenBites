@@ -15,7 +15,7 @@ import GB from '../components/GB.astro';
   <div class="adm-login" data-login hidden>
     <form class="adm-login__card" data-login-form novalidate>
       <GB size="72px" />
-      <h1>Panel <em>Golden Bites</em></h1>
+      <h1><span>Panel</span> <em>Golden Bites</em></h1>
       <div data-login-step="email">
         <p>Escribe tu correo y te mandamos un código para entrar.</p>
         <label class="adm-login__field">
@@ -41,12 +41,13 @@ import GB from '../components/GB.astro';
     <header class="adm-top">
       <a href="/" class="adm-brand" aria-label="Ir a la página">
         <GB size="40px" />
-        <span class="adm-brand__name">Panel <em>Golden Bites</em></span>
+        <span class="adm-brand__name"><span>Panel</span> <em>Golden Bites</em></span>
       </a>
       <nav class="adm-tabs" role="tablist" aria-label="Secciones">
         <button type="button" role="tab" data-tab="pedidos" aria-selected="true">Pedidos <span class="adm-badge" data-new-count hidden></span></button>
         <button type="button" role="tab" data-tab="calendario" aria-selected="false">Calendario</button>
         <button type="button" role="tab" data-tab="metricas" aria-selected="false">Métricas</button>
+        <button type="button" role="tab" data-tab="tarjetas" aria-selected="false">Tarjetas</button>
       </nav>
       <button type="button" class="adm-icon" data-refresh aria-label="Actualizar">↻</button>
       <button type="button" class="adm-logout" data-logout>Salir</button>
@@ -58,6 +59,7 @@ import GB from '../components/GB.astro';
       <div class="adm-bar">
         <div class="adm-seg" role="radiogroup" aria-label="Mostrar">
           <button type="button" data-vista="activos" aria-pressed="true">Por hacer</button>
+          <button type="button" data-vista="sinpagar" aria-pressed="false">Sin pagar</button>
           <button type="button" data-vista="entregado" aria-pressed="false">Entregados</button>
           <button type="button" data-vista="cancelado" aria-pressed="false">Cancelados</button>
         </div>
@@ -114,6 +116,13 @@ import GB from '../components/GB.astro';
       <div class="adm-fill adm-fill--metrics" data-metrics aria-live="polite"></div>
     </section>
 
+    <!-- Tarjetas del Golden Club -->
+    <section class="adm-view" data-view="tarjetas" hidden>
+      <div class="adm-kpirow" data-cards-kpis></div>
+      <input type="search" class="adm-search" data-cards-search placeholder="Buscar por nombre o celular" aria-label="Buscar tarjeta" autocomplete="off" />
+      <div class="adm-fill adm-scroll" data-cards></div>
+    </section>
+
     <!-- Detalle de un pedido -->
     <dialog class="adm-sheet" data-sheet aria-label="Detalle del pedido"></dialog>
 
@@ -158,6 +167,8 @@ import GB from '../components/GB.astro';
     --line: rgba(59, 36, 24, 0.09);
     --shadow: 0 1px 0 rgba(59, 36, 24, 0.05), 0 12px 30px -22px rgba(59, 36, 24, 0.5);
     max-width: 1440px;
+    /* la misma Fraunces suave de la página (en Bricolage estos ejes no hacen nada) */
+    font-variation-settings: 'SOFT' 100, 'WONK' 1;
     margin: 0 auto;
     padding: 0 20px 24px;
   }
@@ -219,8 +230,12 @@ import GB from '../components/GB.astro';
     flex-shrink: 0;
     text-decoration: none;
     font-family: var(--font-display);
-    font-weight: 700;
-    font-size: 1.2rem;
+    font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 144;
+    font-weight: 800;
+    font-size: 1.6rem;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--gold);
   }
   .adm-brand em { font-style: normal; color: var(--pink); }
   .adm-tabs {
@@ -235,6 +250,7 @@ import GB from '../components/GB.astro';
     background: transparent;
     padding: 10px 18px;
     border-radius: 999px;
+    font-family: var(--font-display);
     font-weight: 700;
     color: var(--cocoa);
     white-space: nowrap;
@@ -561,7 +577,8 @@ import GB from '../components/GB.astro';
   .kb-card__name {
     margin: 0;
     margin-right: auto;
-    font-size: 0.98rem;
+    font-family: var(--font-display);
+    font-size: 1.02rem;
     font-weight: 800;
     line-height: 1.2;
     overflow: hidden;
@@ -700,6 +717,31 @@ import GB from '../components/GB.astro';
   .kb-row small { color: var(--cocoa-soft); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .kb-row strong { font-family: var(--font-display); }
 
+  /* ======================= tarjetas Golden Club ======================= */
+  .adm-search {
+    width: min(420px, 100%);
+    padding: 11px 18px;
+    border: 2px solid var(--line);
+    border-radius: 999px;
+    background: var(--paper);
+    font-weight: 600;
+  }
+  .adm-search:focus { outline: none; border-color: var(--pink); }
+  .gcl { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; padding-bottom: 8px; }
+  .gcl-card { display: grid; gap: 10px; align-content: start; padding: 16px; border-radius: 22px; background: var(--paper); box-shadow: var(--shadow); }
+  .gcl-card__head { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; gap: 12px; }
+  .gcl-card__head img { width: 48px; height: 48px; object-fit: contain; }
+  .gcl-card__head h3 { margin: 0; font-family: var(--font-display); font-size: 1.15rem; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gcl-card__head small { font-size: 0.8rem; font-weight: 700; color: var(--gold-deep); }
+  .gcl-dots { display: flex; flex-wrap: wrap; gap: 4px; }
+  .gcl-dots i { width: 22px; height: 22px; border-radius: 999px; border: 2px dashed rgba(59, 36, 24, 0.18); }
+  .gcl-dots i.on { border: 0; }
+  .gcl-dots img { width: 22px; height: 22px; object-fit: contain; }
+  .gcl-card p { margin: 0; font-size: 0.84rem; font-weight: 600; color: var(--cocoa-soft); }
+  .gcl-card__btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .gcl-card__btns a { padding: 11px 10px; border-radius: 14px; background: var(--cocoa); color: var(--cream); font-size: 0.88rem; font-weight: 700; text-align: center; text-decoration: none; }
+  .gcl-card__btns a + a { background: var(--blush); color: var(--cocoa); }
+
   /* celular: una columna a la vez, se desliza de lado */
   .kb-jump { display: none; }
   @media (max-width: 767px) {
@@ -748,6 +790,7 @@ import GB from '../components/GB.astro';
     .kb-row { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; }
     .kb-row > :nth-child(1) { grid-column: 1 / -1; font-size: 0.78rem; }
     .kb-row > :nth-child(3), .kb-row > :nth-child(5) { display: none; }
+    .kb-list.is-debt .kb-row > :nth-child(5) { display: block; }
   }
 
   /* ======================= calendario ======================= */
@@ -1376,7 +1419,7 @@ import GB from '../components/GB.astro';
     .adm-top { flex-wrap: wrap; gap: 8px; padding-top: 10px; }
     .adm-brand__name { display: none; }
     .adm-tabs { order: 3; width: 100%; }
-    .adm-tabs button { flex: 1; padding: 10px 6px; }
+    .adm-tabs button { flex: 1 1 auto; padding: 10px 4px; font-size: 0.86rem; }
     .adm-kpirow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .adm-stat strong { font-size: 1.35rem; }
     .adm-bar { gap: 6px; }
@@ -1397,7 +1440,7 @@ import GB from '../components/GB.astro';
     box-shadow: 0 20px 50px -24px rgba(59, 36, 24, 0.45);
     text-align: center;
   }
-  .adm-login__card h1 { margin: 0; font-family: var(--font-display); font-size: 1.7rem; }
+  .adm-login__card h1 { margin: 0; font-family: var(--font-display); font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 144; font-weight: 800; font-size: 1.9rem; line-height: 1.05; letter-spacing: -0.02em; color: var(--gold); }
   .adm-login__card h1 em { font-style: normal; color: var(--pink); }
   .adm-login__card [data-login-step] { width: 100%; display: grid; gap: 14px; }
   .adm-login__card [data-login-step][hidden] { display: none; }

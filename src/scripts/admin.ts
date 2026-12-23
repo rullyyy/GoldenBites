@@ -3,6 +3,7 @@
  *   Pedidos     tablero por estado (Nuevo → Confirmado → Horneando → Listo); al tocar un pedido se abre su detalle
  *   Calendario  mes con la carga de cada día; a un lado, el día elegido con "Galletas" o "Pedidos"
  *   Métricas    ventas, sabores, semanas y clientes
+ *   Tarjetas    las tarjetas del Golden Club de todos los clientes
  */
 import { boxes, cookies, shipping } from '../data/menu';
 import { isVacationDay } from '../data/vacation';
@@ -41,7 +42,10 @@ type Pedido = {
   club_nivel?: number | null;
   club_sellos?: number | null;
   club_token?: string | null;
+  /** ya se le mandó el correo de "pedido entregado" */
+  correo_entrega?: number;
 };
+type Tarjeta = { tel10: string; token: string; nombre: string; nivel: number; sellos: number; total: number; pedidos: number; ultimo: string | null; premios: number };
 
 /** Cada estado: cómo se ve y qué dice el botón que lleva al siguiente. */
 const ST: Record<Estado, { label: string; icon: string; hint: string; next?: Estado; action?: string; toast?: string }> = {
@@ -193,8 +197,8 @@ export async function initAdmin() {
     const sheet = $<HTMLDialogElement>('[data-sheet]');
     const toastsEl = $('[data-toasts]');
 
-    let tab: 'pedidos' | 'calendario' | 'metricas' = (['calendario', 'metricas'] as const).find((t) => location.hash === `#${t}`) ?? 'pedidos';
-    let vista: 'activos' | 'entregado' | 'cancelado' = 'activos';
+    let tab: 'pedidos' | 'calendario' | 'metricas' | 'tarjetas' = (['calendario', 'metricas', 'tarjetas'] as const).find((t) => location.hash === `#${t}`) ?? 'pedidos';
+    let vista: 'activos' | 'sinpagar' | 'entregado' | 'cancelado' = 'activos';
     let when: 'todos' | 'hoy' | 'manana' | 'semana' = 'todos';
     let range = 'mes';
     let month = todayHermosillo().slice(0, 7); // AAAA-MM
@@ -298,6 +302,12 @@ export async function initAdmin() {
           <div class="adm-stat"><small>Por hacer</small><strong>${list.length}</strong><span>${list.reduce((s, p) => s + cookieCount(p), 0)} galletas en total</span></div>
           <div class="adm-stat ${horno.length ? 'adm-stat--fire' : ''}"><small>🔥 En el horno</small><strong>${horno.length}</strong><span>${horno.length ? horno.map((p) => p.nombre.split(' ')[0]).join(', ') : 'nada horneándose'}</span></div>
           <div class="adm-stat"><small>Por cobrar</small><strong>${money(unpaid.reduce((s, p) => s + p.total, 0))}</strong><span>${unpaid.length} sin pagar${late.length ? ` · ⚠️ ${late.length} atrasados` : ''}</span></div>`;
+      } else if (vista === 'sinpagar') {
+        const debe = shown.filter((p) => p.estado === 'entregado');
+        const sum = (ps: Pedido[]) => money(ps.reduce((s, p) => s + p.total, 0));
+        boardKpis.innerHTML = `
+          <div class="adm-stat adm-stat--accent"><small>Por cobrar</small><strong>${sum(shown)}</strong><span>${shown.length} ${shown.length === 1 ? 'pedido' : 'pedidos'} sin pagar</span></div>
+          <div class="adm-stat"><small>Ya entregados</small><strong>${sum(debe)}</strong><span>${debe.length} sin pagar</span></div>`;
       } else {
         const tot = shown.reduce((s, p) => s + p.total, 0);
         boardKpis.innerHTML = `
@@ -308,18 +318,18 @@ export async function initAdmin() {
       if (vista !== 'activos') {
         jumpEl.innerHTML = '';
         boardEl.innerHTML = shown.length
-          ? `<div class="kb-list adm-scroll">${shown
+          ? `<div class="kb-list adm-scroll ${vista === 'sinpagar' ? 'is-debt' : ''}">${shown
               .map(
                 (p) => `<button type="button" class="kb-row st-${p.estado}" data-open="${esc(p.folio)}">
                   <small>${esc(whenLabel(p.fecha))}${p.hora ? ` · ${hour12(p.hora)}` : ''}</small>
                   <b>${esc(p.nombre)}</b>
                   <small>${esc(boxesText(p))}</small>
-                  ${p.pagado ? '<span class="adm-tag adm-tag--ok">✓ Pagado</span>' : '<span class="adm-tag">Sin pagar</span>'}
+                  ${vista === 'sinpagar' ? `<span class="adm-pill">${ST[p.estado].icon} ${ST[p.estado].label}</span>` : p.pagado ? '<span class="adm-tag adm-tag--ok">✓ Pagado</span>' : '<span class="adm-tag">Sin pagar</span>'}
                   <strong>${money(p.total)}</strong>
                 </button>`,
               )
               .join('')}</div>`
-          : `<p class="adm-empty">Nada por aquí todavía.</p>`;
+          : `<p class="adm-empty">${vista === 'sinpagar' ? 'Todo está pagado 🎉' : 'Nada por aquí todavía.'}</p>`;
         return;
       }
 
@@ -533,6 +543,7 @@ export async function initAdmin() {
                 </a>`
               : ''
           }
+          ${p.correo_entrega ? '<p class="sh-note">✉️ Ya se le mandó su correo de agradecimiento con su tarjeta.</p>' : ''}
           <div class="sh-contact">
             <a href="${wa}" target="_blank" rel="noopener"><span>💬</span>WhatsApp</a>
             <a href="tel:${esc(phone)}"><span>📞</span>Llamar</a>
@@ -590,10 +601,11 @@ export async function initAdmin() {
       list = list.map((p) => (p.folio === pedido.folio ? pedido : p));
       // en "Por hacer" lo entregado o cancelado sale del tablero
       if (vista === 'activos') list = list.filter((p) => BOARD.includes(p.estado));
+      else if (vista === 'sinpagar') list = list.filter((p) => !p.pagado && p.estado !== 'cancelado');
       else list = list.filter((p) => p.estado === vista);
       if (tab === 'pedidos') {
         renderBoard();
-        setNewCount(list.filter((p) => p.estado === 'nuevo').length);
+        if (vista === 'activos') setNewCount(list.filter((p) => p.estado === 'nuevo').length);
       }
       if (tab === 'calendario') renderMonth();
       if (openFolio === pedido.folio && sheet.open) {
@@ -620,7 +632,8 @@ export async function initAdmin() {
         const name = pedido.nombre.split(' ')[0];
         if (body.estado) {
           const info = ST[body.estado];
-          toast(`${info.toast ?? info.label}`, `${name} · ${boxesText(pedido)}`, {
+          const correo = body.estado === 'entregado' && !pedido.correo_entrega ? ' · le llegará su correo de gracias' : '';
+          toast(`${info.toast ?? info.label}`, `${name} · ${boxesText(pedido)}${correo}`, {
             icon: info.icon,
             st: body.estado,
             action: before.estado !== body.estado ? { label: 'Deshacer', run: () => patch(folio, { estado: before.estado }, true) } : undefined,
@@ -759,6 +772,44 @@ export async function initAdmin() {
           </section>
         </div>`;
     }
+
+    /* ---------- tarjetas del Golden Club ---------- */
+    let tarjetas: Tarjeta[] = [];
+    const cardsEl = $('[data-cards]');
+    const searchEl = $<HTMLInputElement>('[data-cards-search]');
+    const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    async function loadCards() {
+      tarjetas = (await api<{ tarjetas: Tarjeta[] }>('/api/admin/club')).tarjetas;
+      const casi = tarjetas.filter((c) => nivelDe(c.nivel).meta - c.sellos === 1).length;
+      const premios = tarjetas.reduce((s, c) => s + c.premios, 0);
+      $('[data-cards-kpis]').innerHTML = `
+        <div class="adm-stat adm-stat--accent"><small>Tarjetas</small><strong>${tarjetas.length}</strong><span>clientes en el Golden Club</span></div>
+        <div class="adm-stat"><small>A un sello</small><strong>${casi}</strong><span>de ganar su cajita</span></div>
+        <div class="adm-stat"><small>Premios</small><strong>${premios}</strong><span>ganados sin usar</span></div>`;
+      renderCards();
+    }
+    function renderCards() {
+      const q = plain(searchEl.value.trim());
+      const digits = q.replace(/\D/g, '');
+      const shown = tarjetas.filter((c) => !q || plain(c.nombre).includes(q) || (digits.length > 2 && c.tel10.includes(digits)));
+      cardsEl.innerHTML = shown.length
+        ? `<div class="gcl">${shown
+            .map((c) => {
+              const lv = nivelDe(c.nivel);
+              const url = `/tarjeta/?t=${encodeURIComponent(c.token)}`;
+              const wa = `https://wa.me/52${c.tel10}?text=${encodeURIComponent(`Hola ${c.nombre.split(' ')[0]}, aquí está tu tarjeta del Golden Club 🍪 Llevas ${c.sellos} de ${lv.meta} sellos: ${location.origin}${url}`)}`;
+              return `<article class="gcl-card">
+                <header class="gcl-card__head">${clubIcons[lv.icono]}<div><h3>${esc(c.nombre || 'Sin nombre')}</h3><small>Nivel ${esc(lv.nombre)} · ${c.sellos} de ${lv.meta} sellos</small></div></header>
+                <div class="gcl-dots" aria-hidden="true">${Array.from({ length: lv.meta }, (_, i) => `<i class="${i < c.sellos ? 'on' : ''}">${i < c.sellos ? clubIcons.sello : ''}</i>`).join('')}</div>
+                <p>📱 ${esc(c.tel10.replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3'))}<br />${c.pedidos} ${c.pedidos === 1 ? 'pedido' : 'pedidos'}${c.ultimo ? ` · último: ${esc(shortDay(c.ultimo))}` : ''}</p>
+                ${c.premios ? `<div><span class="adm-tag adm-tag--gift">🎁 ${c.premios} ${c.premios === 1 ? 'premio' : 'premios'} por usar</span></div>` : ''}
+                <div class="gcl-card__btns"><a href="${url}" target="_blank" rel="noopener">Ver tarjeta</a><a href="${esc(wa)}" target="_blank" rel="noopener">Mandar por WhatsApp</a></div>
+              </article>`;
+            })
+            .join('')}</div>`
+        : `<p class="adm-empty">${tarjetas.length ? 'Ninguna tarjeta coincide.' : 'Todavía no hay tarjetas.'}</p>`;
+    }
+    searchEl.addEventListener('input', renderCards);
 
     /* ---------- clics ---------- */
     root.addEventListener('click', async (e) => {
@@ -1006,7 +1057,7 @@ export async function initAdmin() {
       busy = true;
       refreshBtn.classList.add('is-busy');
       try {
-        await (tab === 'pedidos' ? loadBoard() : tab === 'calendario' ? loadMonth() : loadMetrics());
+        await (tab === 'pedidos' ? loadBoard() : tab === 'calendario' ? loadMonth() : tab === 'tarjetas' ? loadCards() : loadMetrics());
       } catch (e) {
         toast('No se pudo cargar', (e as Error).message, { icon: '!', error: true });
       } finally {

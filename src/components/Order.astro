@@ -247,10 +247,17 @@ const back = resumeLabel();
             <span class="done__how">Tu sello se suma cuando recibas tu pedido.</span>
             <span class="done__cta">Ver y guardar mi tarjeta →</span>
           </a>
+          <button type="button" class="btn done__ghost done__close" data-t-photo-btn>Guardar foto del ticket</button>
           <p class="done__copy">Te enviamos una copia a <b data-t-email></b></p>
           <button type="button" class="btn btn--pink done__close" data-done-close>Listo</button>
         </div>
       </div>
+    </div>
+    <!-- donde el navegador no deja guardar (p. ej. dentro de Instagram): la foto a la vista -->
+    <div class="done__photo" data-t-photo hidden>
+      <p>Mantén presionada la foto para guardarla</p>
+      <img data-t-photo-img alt="Foto de tu ticket" />
+      <button type="button" class="btn btn--pink" data-t-photo-close>Volver</button>
     </div>
   </div>
 </section>
@@ -1268,6 +1275,34 @@ const back = resumeLabel();
   }
   .done__close {
     width: 100%;
+  }
+  .done__photo {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 16px;
+    background: rgba(42, 26, 17, 0.94);
+    color: var(--cream);
+    font-weight: 700;
+    text-align: center;
+  }
+  .done__photo p {
+    margin: 0;
+  }
+  .done__photo img {
+    min-height: 0;
+    max-height: 100%;
+    max-width: 100%;
+    object-fit: contain;
+    border-radius: 14px;
+    -webkit-touch-callout: default;
+  }
+  .done__photo .btn {
+    flex: none;
   }
 
   .done__copy b {

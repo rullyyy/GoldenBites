@@ -110,8 +110,8 @@ login pon `ADMIN_DEV=0` y `ADMIN_EMAILS=prueba@example.com` (con `DRY_RUN=1` el 
 
 Reglas en `src/data/loyalty.ts`. La tarjeta es del **celular** del cliente.
 
-- Cada pedido suma **1 sello** al hacerse; si se cancela en el panel, se quita (y regresa si se reactiva).
-- Niveles: **Fan** 5 sellos → Box 3 · **Golden** 6 → Box 4 · **Gold Lover** 8 → Box 6 · **Leyenda** 10 → Party Box.
+- Cada pedido suma **1 sello** al marcarlo como *Entregado*; si deja de estar entregado, se quita.
+- Niveles: **Masita** 4 sellos → Box 3 · **Migajita** 7 → Box 4 · **Galletita** 9 → Box 6 · **Golden** 12 → Party Box.
   Cada nivel empieza en 0; el último se repite.
 - Al llenar un nivel se crea un **premio**: código personal `REGALO-XXXXXX`, de un solo uso y solo para ese celular.
   Se escribe en el paso 3 del pedido (mismo campo que los códigos de descuento). La caja de regalo no suma al
@@ -119,7 +119,12 @@ Reglas en `src/data/loyalty.ts`. La tarjeta es del **celular** del cliente.
 - El número del negocio nunca tiene tarjeta.
 - **Tarjeta:** `goldenbiteshmo.com/tarjeta/?t=…` (el enlace va en el correo de confirmación y en el ticket).
   Muestra sellos, nivel, premios por usar y un QR. Se puede agregar a la pantalla de inicio.
-- **Clientes de antes:** Panel → Métricas → *Activar Golden Club*. Da 1 sello por pedido no cancelado más 2 de
+- **Con el celular:** `goldenbiteshmo.com/tarjeta` (menú → *Mi tarjeta*) pide el celular y muestra sellos y nivel. El QR y
+  los códigos de premio solo salen con el enlace personal, que se puede pedir ahí mismo y llega al correo de la tarjeta.
+- **En el panel:** pestaña *Tarjetas*, con buscador y botón para mandarla por WhatsApp.
+- **Correo al entregar:** al marcar *Entregado* sale solo un correo de gracias con el estado de la tarjeta, una vez por
+  pedido. Espera 10 s para que *Deshacer* lo detenga (`functions/_lib/delivered.ts`). Pruebas: `node tools/test-club.mjs`.
+- **Clientes de antes:** Panel → Métricas → *Activar Golden Club*. Da 1 sello por pedido no cancelado más 1 de
   cortesía (una sola vez por tarjeta). Repetirlo no duplica.
 
 **Base de datos:** antes de publicar por primera vez, pega `migrations/0002_golden_club.sql` en la *Console*

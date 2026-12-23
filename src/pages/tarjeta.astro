@@ -1,7 +1,9 @@
 ---
 /**
- * Tarjeta del Golden Club: goldenbiteshmo.com/tarjeta/?t=TOKEN
- * La página no trae datos; los pide a /api/club con el token del enlace.
+ * Tarjeta del Golden Club: goldenbiteshmo.com/tarjeta
+ *   ?t=TOKEN (enlace personal)  tarjeta completa: QR, códigos de premio y Google Wallet
+ *   sin token                   la última abierta en este aparato o, si no hay, la pide con el celular:
+ *                               muestra sellos y nivel, y ofrece mandar el enlace personal por correo
  */
 import Base from '../layouts/Base.astro';
 import GB from '../components/GB.astro';
@@ -13,6 +15,18 @@ import { club } from '../data/loyalty';
     <a href="/" class="gc-brand" aria-label="Golden Bites"><GB size="44px" /></a>
 
     <p class="gc-msg" data-msg>Cargando tu tarjeta…</p>
+
+    <form class="gc-find" data-find hidden novalidate>
+      <h1>Tu tarjeta <em>{club.nombre}</em></h1>
+      <p>Escribe el celular con el que haces tus pedidos.</p>
+      <label>
+        <span>Celular</span>
+        <input type="tel" name="telefono" autocomplete="tel-national" inputmode="tel" maxlength="20" placeholder="662 123 4567" required />
+      </label>
+      <button type="submit" class="gc-btn gc-btn--pink">Ver mi tarjeta</button>
+      <p class="gc-find__err" data-find-err role="alert"></p>
+      <a href="/pedido">¿Aún no tienes? Se crea con tu primer pedido</a>
+    </form>
 
     <article class="gc-card" data-view hidden>
       <header class="gc-card__head">
@@ -32,7 +46,7 @@ import { club } from '../data/loyalty';
 
       <div class="gc-prizes" data-prizes hidden></div>
 
-      <div class="gc-qr">
+      <div class="gc-qr" data-qr-wrap>
         <div class="gc-qr__img" data-qr></div>
         <p>Muéstralo cuando recojas tu pedido</p>
       </div>
@@ -43,8 +57,11 @@ import { club } from '../data/loyalty';
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="#4285F4" d="M3 7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v1H3z" /><path fill="#34A853" d="M3 9h18v3H3z" /><path fill="#FBBC04" d="M3 13h18v3H3z" /><path fill="#EA4335" d="M3 17h18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z" /></svg>
         Guardar en Google Wallet
       </a>
+      <button type="button" class="gc-btn" data-mail hidden>Guardar mi tarjeta: mándenme el enlace</button>
+      <p class="gc-mail" data-mail-msg role="status" hidden></p>
       <button type="button" class="gc-btn" data-save>Guardar en mi pantalla de inicio</button>
       <a class="gc-btn gc-btn--pink" href="/pedido">Hacer un pedido</a>
+      <button type="button" class="gc-other" data-other>Ver otra tarjeta</button>
     </div>
 
     <section class="gc-ladder" data-ladder-wrap hidden>
@@ -77,24 +94,84 @@ import { club } from '../data/loyalty';
     premios: { codigo: string; caja: string }[];
     niveles: { n: number; nombre: string; meta: number; premio: string; icono: ClubIcon }[];
     googleWallet: boolean;
+    /** se abrió con el celular: sin enlace personal ni códigos de premio */
+    limitada?: boolean;
+    /** a dónde llegaría el enlace personal: "a•••@gmail.com" */
+    correo?: string;
   };
+  type Res = { ok: boolean; error?: string };
   const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
   const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-  const token = new URLSearchParams(location.search).get('t') ?? '';
   const msg = $('[data-msg]');
+  const find = $<HTMLFormElement>('[data-find]');
+  const phoneIn = find.querySelector<HTMLInputElement>('[name="telefono"]')!;
+  const findErr = $('[data-find-err]');
+  const mailBtn = $<HTMLButtonElement>('[data-mail]');
+  const mailMsg = $('[data-mail-msg]');
+  const linkOf = (t: string) => `${location.origin}/tarjeta/?t=${t}`;
 
   async function load() {
-    if (!token) return void (msg.textContent = 'Este enlace no tiene tarjeta. Revisa el correo de tu pedido.');
+    const fromUrl = new URLSearchParams(location.search).get('t') ?? '';
+    const token = fromUrl || localStorage.getItem('gb-card') || '';
+    if (!token) return showFind();
     const res = await fetch(`/api/club?t=${encodeURIComponent(token)}`).catch(() => null);
-    const v = (await res?.json().catch(() => null)) as (View & { ok: boolean; error?: string }) | null;
+    const v = (await res?.json().catch(() => null)) as (View & Res) | null;
+    if (res?.status === 404) {
+      if (localStorage.getItem('gb-card') === token) localStorage.removeItem('gb-card');
+      return showFind(fromUrl ? 'Ese enlace no tiene tarjeta. Búscala con tu celular.' : '');
+    }
     if (!v?.ok) return void (msg.textContent = v?.error ?? 'No pudimos cargar tu tarjeta. Intenta de nuevo.');
-    // guarda el enlace para abrirla directo desde la pantalla de inicio
+    // para abrirla directo la próxima vez; con el token en la dirección, "Agregar a inicio" guarda esta tarjeta
     localStorage.setItem('gb-card', token);
+    if (!fromUrl) history.replaceState(null, '', linkOf(token));
     render(v);
   }
 
-  function render(v: View) {
+  function showFind(error = '') {
     msg.hidden = true;
+    for (const s of ['[data-view]', '[data-actions]', '[data-ladder-wrap]', '[data-help]']) $(s).hidden = true;
+    find.hidden = false;
+    findErr.textContent = error;
+    phoneIn.focus();
+  }
+
+  const post = async <T,>(body: unknown) => {
+    const res = await fetch('/api/club', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+    return ((await res?.json().catch(() => null)) ?? { ok: false, error: 'Sin conexión. Intenta otra vez.' }) as T & Res;
+  };
+
+  find.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    findErr.textContent = '';
+    if (phoneIn.value.replace(/\D/g, '').length < 10) return void (findErr.textContent = 'Escribe tu celular a 10 dígitos.');
+    const btn = find.querySelector('button')!;
+    btn.disabled = true;
+    const v = await post<View>({ telefono: phoneIn.value });
+    btn.disabled = false;
+    if (!v.ok) return void (findErr.textContent = v.error ?? 'No pudimos buscar tu tarjeta.');
+    phoneIn.blur();
+    render(v);
+    scrollTo({ top: 0 });
+  });
+
+  mailBtn.addEventListener('click', async () => {
+    mailBtn.disabled = true;
+    const r = await post<{ correo?: string }>({ telefono: phoneIn.value, enviar: true });
+    mailBtn.disabled = false;
+    mailBtn.hidden = r.ok;
+    mailMsg.hidden = false;
+    mailMsg.textContent = r.ok ? `Listo, te la mandamos a ${r.correo}. Revisa también spam.` : (r.error ?? 'No pudimos mandar el correo.');
+  });
+
+  $('[data-other]').addEventListener('click', () => {
+    localStorage.removeItem('gb-card');
+    history.replaceState(null, '', '/tarjeta/');
+    phoneIn.value = '';
+    showFind();
+  });
+
+  function render(v: View) {
+    msg.hidden = find.hidden = true;
     $('[data-view]').hidden = $('[data-actions]').hidden = $('[data-ladder-wrap]').hidden = false;
     $('[data-name]').textContent = v.nombre ? `¡Hola, ${v.nombre}!` : '¡Hola!';
     $('[data-level]').textContent = v.nivelNombre;
@@ -114,21 +191,31 @@ import { club } from '../data/loyalty';
       .map(
         (p) => `<div class="gc-prize">
           <span class="gc-prize__icon">${clubIcons.regalo}</span>
-          <div><b>${esc(p.caja)} de regalo</b><small>Escribe este código en el paso 3 de tu pedido</small><code>${esc(p.codigo)}</code></div>
-          <button type="button" data-copy="${esc(p.codigo)}">Copiar</button>
+          ${
+            p.codigo
+              ? `<div><b>${esc(p.caja)} de regalo</b><small>Escribe este código en el paso 3 de tu pedido</small><code>${esc(p.codigo)}</code></div>
+          <button type="button" data-copy="${esc(p.codigo)}">Copiar</button>`
+              : `<div><b>¡Tienes tu ${esc(p.caja)} de regalo!</b><small>Tu código está en tu enlace personal${v.correo ? ': pídelo aquí abajo' : ''}</small></div>`
+          }
         </div>`,
       )
       .join('');
 
-    const qr = qrcode(0, 'M');
-    qr.addData(location.href);
-    qr.make();
-    $('[data-qr]').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+    $('[data-qr-wrap]').hidden = !!v.limitada;
+    if (!v.limitada) {
+      const qr = qrcode(0, 'M');
+      qr.addData(linkOf(v.token));
+      qr.make();
+      $('[data-qr]').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+    }
+    mailBtn.hidden = !v.limitada || !v.correo;
+    mailMsg.hidden = !v.limitada || !v.correo;
+    mailMsg.textContent = `Llega a ${v.correo}, con tu QR${v.premios.length ? ' y tus códigos de premio' : ''}.`;
 
     const gw = $<HTMLAnchorElement>('[data-gwallet]');
     gw.hidden = !v.googleWallet;
     // en Android con Google Wallet listo, la Wallet reemplaza a "pantalla de inicio"
-    $('[data-save]').hidden = v.googleWallet && /android/i.test(navigator.userAgent);
+    $('[data-save]').hidden = v.limitada || v.googleWallet && /android/i.test(navigator.userAgent);
     gw.href = `/api/club/google?t=${encodeURIComponent(v.token)}`;
 
     $('[data-ladder]').innerHTML = v.niveles
@@ -181,6 +268,82 @@ import { club } from '../data/loyalty';
     font-family: var(--font-hand);
     font-size: 1.6rem;
     color: var(--cocoa-soft);
+  }
+  .gc-find {
+    display: grid;
+    gap: 14px;
+    margin-top: 12px;
+    padding: 28px 22px 24px;
+    border-radius: 28px;
+    background: var(--paper);
+    text-align: center;
+    box-shadow: 0 30px 60px -36px rgba(59, 36, 24, 0.7);
+  }
+  .gc-find h1 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 144;
+    font-weight: 800;
+    font-size: 2rem;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+  }
+  .gc-find h1 em {
+    display: block;
+    font-style: normal;
+    color: var(--gold);
+  }
+  .gc-find p {
+    margin: 0;
+    color: var(--cocoa-soft);
+  }
+  .gc-find label {
+    display: grid;
+    gap: 6px;
+    text-align: left;
+    font-size: 0.92rem;
+    font-weight: 700;
+  }
+  .gc-find input {
+    width: 100%;
+    padding: 14px 16px;
+    border: 2px solid rgba(59, 36, 24, 0.12);
+    border-radius: 16px;
+    background: var(--cream);
+    font-size: 1.2rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+  .gc-find input:focus {
+    outline: none;
+    border-color: var(--pink);
+  }
+  .gc-find a {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--pink-deep);
+  }
+  .gc-find .gc-find__err {
+    min-height: 1.4em;
+    font-weight: 700;
+    color: var(--pink-deep);
+  }
+  .gc-mail {
+    margin: 0;
+    text-align: center;
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--cocoa-soft);
+  }
+  .gc-other {
+    justify-self: center;
+    padding: 10px 14px;
+    border: 0;
+    background: none;
+    color: var(--cocoa-soft);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 4px;
   }
   .gc-card {
     position: relative;
