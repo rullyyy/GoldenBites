@@ -4,11 +4,11 @@
  * PATCH /api/admin/orders?folio=GB-…   body: { estado?, pagado?, nota_admin? }
  *
  * Golden Club: el sello se da al pasar el pedido a Entregado y se quita si sale de Entregado.
- * Al entregar también sale el correo de agradecimiento con su tarjeta (una vez por pedido, ver _lib/delivered.ts).
+ * Correos (ver _lib/delivered.ts): entregado y pagado → gracias con su tarjeta; entregado sin pagar → recordatorio de pago.
  */
 import { getOrder, listOrders, updateOrder, type OrdersEnv } from '../../_lib/orders-db';
 import { cardView, getCard, stampOrder, unstampOrder } from '../../_lib/club';
-import { sendDelivered, type DeliveredEnv } from '../../_lib/delivered';
+import { mailFor, sendDelivered, type DeliveredEnv } from '../../_lib/delivered';
 import { pushUpdate } from '../../_lib/gwallet';
 import { tel10Of } from '../../../src/data/loyalty';
 import { json } from '../../_lib/http';
@@ -57,11 +57,12 @@ export const onRequestPatch = async ({ request, env, waitUntil }: Ctx) => {
     }
   }
 
-  // correo de agradecimiento: va después del sello, para que la tarjeta ya salga actualizada
+  // el correo va después del sello, para que la tarjeta ya salga actualizada
   let correo: unknown;
-  if (r.estado === 'entregado' && before.estado !== 'entregado') {
+  const kind = mailFor(before, r);
+  if (kind) {
     const dry = env.DRY_RUN === '1';
-    const send = sendDelivered(env, db, folio, origin, dry || !waitUntil ? 0 : undefined).catch((e) => (console.error('delivered email failed', folio, e), null));
+    const send = sendDelivered(env, db, folio, kind, origin, dry || !waitUntil ? 0 : undefined).catch((e) => (console.error('delivered email failed', folio, e), null));
     if (waitUntil && !dry) waitUntil(send);
     else correo = await send;
   }

@@ -454,6 +454,54 @@ export function deliveredEmail(o: { folio: string; nombre: string }, origin: str
   };
 }
 
+/** Entregado sin pagar: recordatorio con el total y los datos de transferencia. */
+export function paymentEmail(o: { folio: string; nombre: string; total: number; pago: string }, origin: string, bank: [string, string][]) {
+  const first = o.nombre.trim().split(/\s+/)[0];
+  const cash = o.pago === 'Efectivo';
+  const intro = cash ? 'Habías elegido pagar en efectivo; si te queda mejor, puedes hacer una transferencia.' : 'Puedes hacer tu transferencia cuando gustes con estos datos.';
+  const noBank = 'Escríbenos por WhatsApp y te pasamos los datos para tu transferencia.';
+  const wa = `https://wa.me/${business.whatsapp}?text=${encodeURIComponent(bank.length ? `Hola, les mando el comprobante de mi pedido ${o.folio}` : `Hola, ¿me pasan los datos para pagar mi pedido ${o.folio}?`)}`;
+  const body = `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr><td style="padding:30px 24px 24px;background:${C.blush};">
+        <div style="font:700 12px ${SANS};letter-spacing:.16em;text-transform:uppercase;color:${C.pinkDeep};">✦ Pedido entregado</div>
+        <div style="font:800 32px/1.15 ${SERIF};color:${C.cocoa};padding:8px 0 10px;">¡Que las disfrutes, ${esc(first)}!</div>
+        <div style="font:16px/1.55 ${SANS};color:${C.cocoaSoft};">
+          Tu pedido <b style="color:${C.cocoa};">${esc(o.folio)}</b> ya está contigo y solo falta registrar tu pago. ${bank.length ? intro : ''}
+        </div>
+      </td></tr>
+      <tr><td style="padding:22px 24px 6px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.paper};border-radius:20px;">
+          <tr><td style="padding:20px 20px 16px;">
+            <div style="font:600 13px ${SANS};letter-spacing:.12em;text-transform:uppercase;color:${C.pinkDeep};">Total por pagar</div>
+            <div style="font:800 36px/1.1 ${SERIF};color:${C.gold};padding:6px 0 12px;">${money(o.total)}</div>
+            ${
+              bank.length
+                ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${bank.map(([k, v]) => row(esc(k), `<b>${esc(v)}</b>`)).join('')}${row('Concepto', `<b>${esc(o.folio)}</b>`)}</table>`
+                : `<div style="font:15px/1.5 ${SANS};color:${C.cocoa};">${noBank}</div>`
+            }
+          </td></tr>
+        </table>
+      </td></tr>
+      <tr><td align="center" style="padding:20px 24px 28px;font:14px/1.55 ${SANS};color:${C.cocoaSoft};text-align:center;">
+        ${button(wa, bank.length ? 'Mandar comprobante por WhatsApp' : 'Pedir los datos por WhatsApp', '#25a35a').replace('margin:0 8px 8px 0', 'margin:0')}<br><br>
+        ¿Ya pagaste? Ignora este correo, en breve lo registramos.
+      </td></tr>
+    </table>`;
+  return {
+    subject: `Tu pago pendiente de ${money(o.total)} · Pedido ${o.folio}`,
+    html: shell(origin, `Total por pagar: ${money(o.total)}`, body),
+    text: [
+      `¡Que las disfrutes, ${first}! Tu pedido ${o.folio} ya está contigo y solo falta registrar tu pago.`,
+      '',
+      `Total por pagar: ${money(o.total)}`,
+      ...(bank.length ? [intro, ...bank.map(([k, v]) => (k ? `${k}: ${v}` : v)), `Concepto: ${o.folio}`, `Mándanos tu comprobante por WhatsApp: ${wa}`] : [`${noBank} ${wa}`]),
+      '',
+      '¿Ya pagaste? Ignora este correo, en breve lo registramos. — Golden Bites',
+    ].join('\n'),
+  };
+}
+
 /** El enlace personal de la tarjeta, cuando lo piden desde /tarjeta con su celular. */
 export function cardLinkEmail(nombre: string, url: string, origin: string) {
   const first = nombre.trim().split(/\s+/)[0];

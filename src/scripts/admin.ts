@@ -44,6 +44,8 @@ type Pedido = {
   club_token?: string | null;
   /** ya se le mandó el correo de "pedido entregado" */
   correo_entrega?: number;
+  /** ya se le mandó el recordatorio de pago */
+  correo_pago?: number;
 };
 type Tarjeta = { tel10: string; token: string; nombre: string; nivel: number; sellos: number; total: number; pedidos: number; ultimo: string | null; premios: number };
 
@@ -543,6 +545,7 @@ export async function initAdmin() {
                 </a>`
               : ''
           }
+          ${p.correo_pago && !p.pagado ? '<p class="sh-note">✉️ Ya se le mandó el recordatorio de pago. Al marcarlo pagado le llega el de gracias.</p>' : ''}
           ${p.correo_entrega ? '<p class="sh-note">✉️ Ya se le mandó su correo de agradecimiento con su tarjeta.</p>' : ''}
           <div class="sh-contact">
             <a href="${wa}" target="_blank" rel="noopener"><span>💬</span>WhatsApp</a>
@@ -616,6 +619,9 @@ export async function initAdmin() {
       }
     }
 
+    /** Qué correo está por salirle al cliente (cada uno sale una sola vez). */
+    const mailNote = (p: Pedido) => (p.pagado ? (p.correo_entrega ? '' : ' · le llegará su correo de gracias') : p.correo_pago ? '' : ' · le llegará el recordatorio de pago');
+
     async function patch(folio: string, body: Partial<Pick<Pedido, 'estado' | 'pagado' | 'nota_admin'>>, quiet = false) {
       const before = cache.get(folio);
       if (!before) return;
@@ -632,13 +638,13 @@ export async function initAdmin() {
         const name = pedido.nombre.split(' ')[0];
         if (body.estado) {
           const info = ST[body.estado];
-          const correo = body.estado === 'entregado' && !pedido.correo_entrega ? ' · le llegará su correo de gracias' : '';
+          const correo = body.estado === 'entregado' ? mailNote(pedido) : '';
           toast(`${info.toast ?? info.label}`, `${name} · ${boxesText(pedido)}${correo}`, {
             icon: info.icon,
             st: body.estado,
             action: before.estado !== body.estado ? { label: 'Deshacer', run: () => patch(folio, { estado: before.estado }, true) } : undefined,
           });
-        } else if (body.pagado !== undefined) toast(body.pagado ? 'Marcado como pagado' : 'Marcado sin pagar', `${name} · ${money(pedido.total)}`, { icon: body.pagado ? '💸' : '↺', st: body.pagado ? 'listo' : undefined });
+        } else if (body.pagado !== undefined) toast(body.pagado ? 'Marcado como pagado' : 'Marcado sin pagar', `${name} · ${money(pedido.total)}${body.pagado && pedido.estado === 'entregado' ? mailNote(pedido) : ''}`, { icon: body.pagado ? '💸' : '↺', st: body.pagado ? 'listo' : undefined });
         else if (body.nota_admin !== undefined) toast('Nota guardada', name, { icon: '📝' });
       } catch (e) {
         animate(() => applyLocal(before));
@@ -650,7 +656,7 @@ export async function initAdmin() {
       const p = cache.get(folio);
       if (!p || p.estado === to) return;
       if (to === 'entregado' && !p.pagado) {
-        const ok = await ask({ title: '¿Entregar sin pago?', text: `El pedido de ${p.nombre.split(' ')[0]} no está marcado como pagado.`, yes: 'Sí, entregar', icon: '💸' });
+        const ok = await ask({ title: '¿Entregar sin pago?', text: `El pedido de ${p.nombre.split(' ')[0]} no está marcado como pagado. Le llegará un correo recordándole el pago.`, yes: 'Sí, entregar', icon: '💸' });
         if (!ok) return;
       }
       patch(folio, { estado: to });

@@ -94,11 +94,14 @@ export type PedidoRow = {
   club_token?: string | null;
   /** 1 = ya se le mandó el correo de "pedido entregado" */
   correo_entrega?: number;
+  /** 1 = ya se le mandó el recordatorio de pago */
+  correo_pago?: number;
 };
 
 /** Un pedido con su tarjeta del Golden Club y si ya salió su correo de entrega. */
 const SELECT = `SELECT p.*, t.nivel AS club_nivel, t.sellos AS club_sellos, t.token AS club_token,
-    EXISTS (SELECT 1 FROM tarjeta_movs m WHERE m.tel10 = p.tel10 AND m.folio = p.folio AND m.tipo = 'correo') AS correo_entrega
+    EXISTS (SELECT 1 FROM tarjeta_movs m WHERE m.tel10 = p.tel10 AND m.folio = p.folio AND m.tipo = 'correo') AS correo_entrega,
+    EXISTS (SELECT 1 FROM tarjeta_movs m WHERE m.tel10 = p.tel10 AND m.folio = p.folio AND m.tipo = 'correo-pago') AS correo_pago
   FROM pedidos p LEFT JOIN tarjetas t ON t.tel10 = p.tel10`;
 
 const parse = (r: PedidoRow) => ({ ...r, pagado: !!r.pagado, items: JSON.parse(r.items) as Order['items'] });

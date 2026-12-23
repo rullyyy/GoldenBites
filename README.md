@@ -122,8 +122,10 @@ Reglas en `src/data/loyalty.ts`. La tarjeta es del **celular** del cliente.
 - **Con el celular:** `goldenbiteshmo.com/tarjeta` (menú → *Mi tarjeta*) pide el celular y muestra sellos y nivel. El QR y
   los códigos de premio solo salen con el enlace personal, que se puede pedir ahí mismo y llega al correo de la tarjeta.
 - **En el panel:** pestaña *Tarjetas*, con buscador y botón para mandarla por WhatsApp.
-- **Correo al entregar:** al marcar *Entregado* sale solo un correo de gracias con el estado de la tarjeta, una vez por
-  pedido. Espera 10 s para que *Deshacer* lo detenga (`functions/_lib/delivered.ts`). Pruebas: `node tools/test-club.mjs`.
+- **Correos al entregar** (cada uno sale una vez por pedido): *Entregado* y *Pagado* → gracias con el estado de la
+  tarjeta. *Entregado* sin pagar → recordatorio con el total y los datos de transferencia; al marcarlo *Pagado* sale el de
+  gracias. Los datos van en el secreto `DATOS_TRANSFERENCIA` de Cloudflare, separados con `|`:
+  `Banco: … | CLABE: … | A nombre de: …`. Sin él, el correo pide escribir por WhatsApp. Espera 10 s para que *Deshacer* lo detenga (`functions/_lib/delivered.ts`). Pruebas: `node tools/test-club.mjs`.
 - **Clientes de antes:** Panel → Métricas → *Activar Golden Club*. Da 1 sello por pedido no cancelado más 1 de
   cortesía (una sola vez por tarjeta). Repetirlo no duplica.
 

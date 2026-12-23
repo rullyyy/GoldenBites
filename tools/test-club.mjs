@@ -50,7 +50,7 @@ const patch = async (folio, body, e = env, extra = {}) => (await orders.onReques
 
 // --- correo al entregar ---
 card('6621112233', TOKEN, 'Ana López', 1, 2);
-order('GB-TEST-0001', '6621112233', 'listo');
+order('GB-TEST-0001', '6621112233', 'listo', 1);
 let r = await patch('GB-TEST-0001', { estado: 'entregado' });
 check(r.ok && r.correo?.to === 'ana.lopez@example.com', 'entregar: sale el correo al cliente');
 check(/Llevas 3 de 4 sellos/.test(r.correo.text) && /Te falta 1 sello para tu Box 3/.test(r.correo.text), 'entregar: el correo ya trae el sello nuevo');
@@ -60,15 +60,34 @@ check(r.pedido.correo_entrega === 1, 'entregar: el panel sabe que ya se mandó')
 await patch('GB-TEST-0001', { estado: 'listo' });
 r = await patch('GB-TEST-0001', { estado: 'entregado' });
 check(!r.correo && r.pedido.club_sellos === 3, 'entregar otra vez: no repite el correo ni el sello');
+await patch('GB-TEST-0001', { pagado: false });
 r = await patch('GB-TEST-0001', { pagado: true });
-check(!r.correo, 'marcar pagado: no manda correo');
+check(!r.correo, 'quitar y volver a poner pagado: no repite el correo');
 
-order('GB-TEST-0002', '6621112233', 'listo');
+// --- entregado sin pagar ---
+sql.prepare("INSERT INTO tarjetas VALUES ('6627778899','abcdefghjkmnpqrstuvw33','Sofía','sofia@example.com',1,0,0,'x','x')").run();
+order('GB-TEST-0010', '6627778899', 'listo');
+const bank = { ...env, DATOS_TRANSFERENCIA: 'Banco: Banco de Prueba | CLABE: 000000000000000000 | A nombre de: Persona <Prueba>' };
+r = await patch('GB-TEST-0010', { estado: 'entregado' }, bank);
+writeFileSync('tools/out/recordatorio-pago.html', r.correo.html);
+check(/pago pendiente de \$100/.test(r.correo.subject) && /CLABE: 000000000000000000/.test(r.correo.text) && /Concepto: GB-TEST-0010/.test(r.correo.text), 'sin pagar: recordatorio con total, datos y concepto');
+check(!/Golden Club/.test(r.correo.text) && !r.correo.html.includes('<Prueba>') && r.pedido.correo_pago === 1 && r.pedido.correo_entrega === 0, 'sin pagar: todavía no sale el de gracias');
+r = await patch('GB-TEST-0010', { pagado: true }, bank);
+check(/Gracias por tu compra/.test(r.correo?.subject) && /Llevas 1 de 4 sellos/.test(r.correo.text), 'al marcarlo pagado: sale el de gracias con su tarjeta');
+order('GB-TEST-0011', '6624737694', 'listo');
+r = await patch('GB-TEST-0011', { pagado: true });
+check(!r.correo, 'pagado sin entregar: no manda correo');
+await patch('GB-TEST-0011', { pagado: false });
+r = await patch('GB-TEST-0011', { estado: 'entregado' });
+check(/WhatsApp/.test(r.correo.text) && !/CLABE/.test(r.correo.text), 'sin datos de transferencia configurados: pide escribir por WhatsApp');
+sql.exec("DELETE FROM tarjetas WHERE tel10 = '6627778899'");
+
+order('GB-TEST-0002', '6621112233', 'listo', 1);
 r = await patch('GB-TEST-0002', { estado: 'entregado' }, { ...env, GOOGLE_WALLET_ISSUER_ID: '1', GOOGLE_WALLET_SA: '{}' });
 writeFileSync('tools/out/entregado-premio.html', r.correo.html);
 check(/Ganaste tu Box 3/.test(r.correo.subject) && /REGALO-[A-Z0-9]{6}/.test(r.correo.text), 'entregar: si completó el nivel, avisa del premio con su código');
 check(r.correo.html.includes(`/api/club/google?t=${TOKEN}`), 'entregar: botón de Google Wallet');
-order('GB-TEST-0003', '6624737694', 'listo');
+order('GB-TEST-0003', '6624737694', 'listo', 1);
 r = await patch('GB-TEST-0003', { estado: 'entregado' });
 check(r.correo && !/Golden Club/.test(r.correo.text), 'entregar: sin tarjeta, solo agradece');
 
@@ -78,16 +97,16 @@ const sent = [];
 let status = 500;
 globalThis.fetch = async (url, init) => (sent.push(JSON.parse(init.body)), new Response('{}', { status }));
 const live = { ...env, DRY_RUN: '', BREVO_API_KEY: 'x', MAIL_FROM: 'pedidos@example.com', ORDER_TO: 'buzon@example.com' };
-order('GB-TEST-0004', '6621112233', 'entregado', 0, 1);
+order('GB-TEST-0004', '6621112233', 'entregado', 1, 1);
 const err = console.error;
 console.error = () => {};
-await delivered.sendDelivered(live, db, 'GB-TEST-0004', site, 0).catch(() => null);
+await delivered.sendDelivered(live, db, 'GB-TEST-0004', 'gracias', site, 0).catch(() => null);
 console.error = err;
 status = 201;
-await delivered.sendDelivered(live, db, 'GB-TEST-0004', site, 0);
-await delivered.sendDelivered(live, db, 'GB-TEST-0004', site, 0);
+await delivered.sendDelivered(live, db, 'GB-TEST-0004', 'gracias', site, 0);
+await delivered.sendDelivered(live, db, 'GB-TEST-0004', 'gracias', site, 0);
 check(sent.length === 2 && sent[1].to[0].email === 'ana.lopez@example.com' && sent[1].replyTo.email === 'buzon@example.com', 'envío: si falla se puede reintentar; si salió, no se repite');
-order('GB-TEST-0005', '6621112233', 'listo', 0, 1);
+order('GB-TEST-0005', '6621112233', 'listo', 1, 1);
 const bg = [];
 r = await patch('GB-TEST-0005', { estado: 'entregado' }, live, { waitUntil: (p) => bg.push(p) });
 await patch('GB-TEST-0005', { estado: 'listo' }, live, { waitUntil: (p) => bg.push(p) }); // Deshacer
@@ -120,7 +139,7 @@ order('GB-TEST-0006', '6621112233', 'cancelado');
 order('GB-TEST-0007', '6621112233', 'nuevo');
 const vista = async (v) => (await (await orders.onRequestGet({ request: new Request(`${site}/api/admin/orders?vista=${v}`), env })).json()).pedidos.map((p) => p.folio);
 const debe = await vista('sinpagar');
-check(debe.includes('GB-TEST-0002') && debe.includes('GB-TEST-0007') && !debe.includes('GB-TEST-0001') && !debe.includes('GB-TEST-0006'), 'sin pagar: entregados y pendientes, sin pagados ni cancelados');
+check(debe.includes('GB-TEST-0011') && debe.includes('GB-TEST-0007') && !debe.includes('GB-TEST-0001') && !debe.includes('GB-TEST-0006'), 'sin pagar: entregados y pendientes, sin pagados ni cancelados');
 check(!(await vista('activos')).includes('GB-TEST-0002'), 'por hacer: sigue igual');
 r = await (await admin.onRequestGet({ env })).json();
 check(r.ok && r.tarjetas.length === 1 && r.tarjetas[0].premios === 1 && r.tarjetas[0].pedidos === 5, 'panel: lista de tarjetas con premios y pedidos');
