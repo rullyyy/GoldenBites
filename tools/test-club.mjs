@@ -74,6 +74,9 @@ check(/pago pendiente de \$100/.test(r.correo.subject) && /CLABE: 00000000000000
 check(!/Golden Club/.test(r.correo.text) && !r.correo.html.includes('<Prueba>') && r.pedido.correo_pago === 1 && r.pedido.correo_entrega === 0, 'sin pagar: todavía no sale el de gracias');
 r = await patch('GB-TEST-0010', { pagado: true }, bank);
 check(/Gracias por tu compra/.test(r.correo?.subject) && /Llevas 1 de 4 sellos/.test(r.correo.text), 'al marcarlo pagado: sale el de gracias con su tarjeta');
+order('GB-TEST-0012', '6624737694', 'listo');
+r = await patch('GB-TEST-0012', { estado: 'entregado' }, { ...env, DATOS_TRANSFERENCIA: 'Banco: Prueba | Tarjeta: 0000 | A nombre de: Prueba | Concepto: Pedido de (Nombre de la persona)' });
+check(r.correo.text.includes('Concepto: Pedido de Ana <b>López\n') && r.correo.text.match(/Concepto/g).length === 1 && !r.correo.html.includes('<b>López') && r.correo.html.includes('Tarjeta'), 'concepto propio: lleva el nombre del cliente y no se repite');
 order('GB-TEST-0011', '6624737694', 'listo');
 r = await patch('GB-TEST-0011', { pagado: true });
 check(!r.correo, 'pagado sin entregar: no manda correo');

@@ -125,7 +125,8 @@ Reglas en `src/data/loyalty.ts`. La tarjeta es del **celular** del cliente.
 - **Correos al entregar** (cada uno sale una vez por pedido): *Entregado* y *Pagado* → gracias con el estado de la
   tarjeta. *Entregado* sin pagar → recordatorio con el total y los datos de transferencia; al marcarlo *Pagado* sale el de
   gracias. Los datos van en el secreto `DATOS_TRANSFERENCIA` de Cloudflare, separados con `|`:
-  `Banco: … | CLABE: … | A nombre de: …`. Sin él, el correo pide escribir por WhatsApp. Espera 10 s para que *Deshacer* lo detenga (`functions/_lib/delivered.ts`). Pruebas: `node tools/test-club.mjs`.
+  `Banco: … | Tarjeta: … | A nombre de: … | Concepto: Pedido de (Nombre de la persona)`. El paréntesis se cambia por el
+  nombre del cliente; sin Concepto se usa el folio. Sin el secreto, el correo pide escribir por WhatsApp. Espera 10 s para que *Deshacer* lo detenga (`functions/_lib/delivered.ts`). Pruebas: `node tools/test-club.mjs`.
 - **Clientes de antes:** Panel → Métricas → *Activar Golden Club*. Da 1 sello por pedido no cancelado más 1 de
   cortesía (una sola vez por tarjeta). Repetirlo no duplica.
 

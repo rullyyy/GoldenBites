@@ -477,7 +477,7 @@ export function paymentEmail(o: { folio: string; nombre: string; total: number; 
             <div style="font:800 36px/1.1 ${SERIF};color:${C.gold};padding:6px 0 12px;">${money(o.total)}</div>
             ${
               bank.length
-                ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${bank.map(([k, v]) => row(esc(k), `<b>${esc(v)}</b>`)).join('')}${row('Concepto', `<b>${esc(o.folio)}</b>`)}</table>`
+                ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${bank.map(([k, v]) => row(esc(k), `<b>${esc(v)}</b>`)).join('')}</table>`
                 : `<div style="font:15px/1.5 ${SANS};color:${C.cocoa};">${noBank}</div>`
             }
           </td></tr>
@@ -495,7 +495,7 @@ export function paymentEmail(o: { folio: string; nombre: string; total: number; 
       `¡Que las disfrutes, ${first}! Tu pedido ${o.folio} ya está contigo y solo falta registrar tu pago.`,
       '',
       `Total por pagar: ${money(o.total)}`,
-      ...(bank.length ? [intro, ...bank.map(([k, v]) => (k ? `${k}: ${v}` : v)), `Concepto: ${o.folio}`, `Mándanos tu comprobante por WhatsApp: ${wa}`] : [`${noBank} ${wa}`]),
+      ...(bank.length ? [intro, ...bank.map(([k, v]) => (k ? `${k}: ${v}` : v)), `Mándanos tu comprobante por WhatsApp: ${wa}`] : [`${noBank} ${wa}`]),
       '',
       '¿Ya pagaste? Ignora este correo, en breve lo registramos. — Golden Bites',
     ].join('\n'),

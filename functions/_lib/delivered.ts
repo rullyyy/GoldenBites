@@ -24,16 +24,22 @@ export function mailFor(before: { estado: string; pagado: boolean }, now: { esta
   return before.estado === 'entregado' ? null : 'recordatorio';
 }
 
-/** "Banco: X | CLABE: Y" (o en renglones) → [['Banco', 'X'], ['CLABE', 'Y']] */
-const bankRows = (s = '') =>
-  s
+/**
+ * "Banco: X | CLABE: Y" (o en renglones) → [['Banco', 'X'], ['CLABE', 'Y']]
+ * "(Nombre de la persona)" se cambia por el nombre del cliente. Si no trae Concepto, se usa el folio.
+ */
+function bankRows(s = '', o: { nombre: string; folio: string }) {
+  const rows = s
     .split(/[|\n]/)
-    .map((l) => l.trim())
+    .map((l) => l.replace(/\([^)]*nombre[^)]*\)/gi, () => o.nombre.trim()).trim())
     .filter(Boolean)
     .map((l): [string, string] => {
       const i = l.indexOf(':');
       return i < 0 ? ['', l] : [l.slice(0, i).trim(), l.slice(i + 1).trim()];
     });
+  if (rows.length && !rows.some(([k]) => /^concepto$/i.test(k))) rows.push(['Concepto', o.folio]);
+  return rows;
+}
 
 /** El panel deja deshacer durante 6 s: el correo espera un poco más por si fue un error. */
 const UNDO_MS = 10_000;
@@ -60,7 +66,7 @@ export async function sendDelivered(env: DeliveredEnv, db: D1Like, folio: string
   if (!dry && (!mailProvider(env) || !fromEmail)) throw new Error('Falta configurar el correo.');
 
   const tel10 = tel10Of(order.telefono);
-  const mail = kind === 'recordatorio' ? paymentEmail(order, origin, bankRows(env.DATOS_TRANSFERENCIA)) : await thanks(env, db, order, tel10, origin);
+  const mail = kind === 'recordatorio' ? paymentEmail(order, origin, bankRows(env.DATOS_TRANSFERENCIA, order)) : await thanks(env, db, order, tel10, origin);
 
   const slot = await claim(db, tel10, folio, TIPO[kind]);
   if (!slot) return null; // ya se le había mandado
